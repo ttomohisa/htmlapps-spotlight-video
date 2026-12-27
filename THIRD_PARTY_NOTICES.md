@@ -1,19 +1,53 @@
-<!-- TEMPLATE:BEGIN -->
-# Third-Party Notices
+# Spotlight Video — third-party notices
 
-The default generated starter application contains no bundled third-party library code.
+The application code is MIT licensed. This distribution includes the following
+separately licensed materials. The complete license texts are in licenses/ and
+in the offline Help panel. The dependency and vendor manifests pin the inputs.
 
-Browser APIs and system fonts are used directly. The GitHub Actions workflows reference their respective GitHub-maintained actions under the terms published by those projects.
+## Mediabunny 1.66.8
 
-The build omits this entire starter block from the app. Replace it, including both markers, or add your notices below the end marker.
+Copyright (c) Vanilagy and contributors. Mozilla Public License 2.0.
+https://github.com/Vanilagy/mediabunny
+Source for the bundled library is available in the npm release, including src/
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
+The standalone build omits external source map directives. No library logic
+is changed. See licenses/mediabunny.txt.
 
-When adding a package to `dependencies.json`:
+## ONNX Runtime Web 1.22.0
 
-1. Add its name, exact version, license, and homepage to this file.
-2. Sync and commit the corresponding `dependencies.lock.json` entry.
-3. Include every copyright notice and license text required for redistribution.
-4. Update both README files when the dependency materially affects privacy, size, or capability.
-5. Commit the regenerated `dist/dependency-manifest.json` only if the repository policy chooses to track generated artifacts.
+Copyright (c) Microsoft Corporation. MIT License.
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+See licenses/onnxruntime.txt and licenses/ort-notices.txt. The WASM runtime
+and loader are embedded from the npm release. The in-memory Emscripten
+bootstrap uses a placeholder filename when wasmBinary has already been
+provided. This avoids resolving a relative URL against a blob URL.
+For offline WebKit compatibility the worker links the Emscripten factory
+directly (no module wrapper or pthread entry point), resolves import.meta.url
+to the worker location and replaces the loader's dynamic module import with
+that factory. Inference is single threaded. The original bundles stay pinned.
 
-Do not assume that a package being available from npm makes it compatible with MIT redistribution.
-<!-- TEMPLATE:END -->
+## NanoDet person detector
+
+OpenCV Zoo, object_detection_nanodet_2022nov.onnx. Apache License 2.0.
+https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet
+https://github.com/RangiLyu/nanodet
+The unmodified model is stored as vendor/nanodet.onnx.
+
+## YuNet face detector
+
+Copyright (c) Shiqi Yu. MIT License. See licenses/yunet.txt.
+https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+The unmodified face_detection_yunet_2026may.onnx is stored as vendor/yunet.onnx.
+
+## SFace face representation
+
+OpenCV Zoo, face_recognition_sface_2021dec_int8.onnx. Apache License 2.0.
+https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface
+The copy in vendor/sface.onnx is the static-graph variant distributed by
+https://github.com/ttomohisa/htmlapps-popup-face-check-in
+It omits 144 redundant graph input declarations for constant initializers.
+The weights, operations and outputs are unchanged. The two Apache models
+are covered by licenses/apache-2.0.txt.
+
+The short Kitty Live example and its poster are original artwork for this
+application. They contain no recorded performance or music.

@@ -1,15 +1,15 @@
 {
   "$schema": "./schemas/app-config.schema.json",
-  "name": "Single HTML App Starter",
-  "nameJa": "単一HTMLアプリ スターター",
-  "slug": "single-html-app-starter",
-  "version": "1.4.0",
-  "description": "Count characters, words, and lines as you type.",
-  "descriptionJa": "文字数・単語数・行数を確認できます。",
-  "defaultLanguage": "auto",
+  "name": "Spotlight Video",
+  "nameJa": "Spotlight Video",
+  "slug": "spotlight-video",
+  "version": "1.0.0",
+  "description": "Select a subject to make a close-up or combine it with the full view.",
+  "descriptionJa": "主役を選んで、アップだけの動画や全景と並べた動画を作れます。",
+  "defaultLanguage": "ja",
   "repository": {
-    "owner": "OWNER",
-    "name": "single-html-app-template"
+    "name": "htmlapps-spotlight-video",
+    "owner": "ttomohisa"
   },
   "build": {
     "output": "dist/index.html",
@@ -19,8 +19,8 @@
       "output": "dist/index.self-extract.html"
     },
     "sizeBudget": {
-      "readableWarningMb": 25,
-      "selfExtractWarningMb": 12
+      "readableWarningMb": 23,
+      "selfExtractWarningMb": 23
     }
   }
 }

@@ -11,6 +11,20 @@ $required = @(
   "APP_SPEC.md",
   "app.config.json",
   "assets\favicon.svg",
+  "assets\kitty-live.mp4",
+  "assets\kitty-live.webp",
+  "vendor\assets.json",
+  "src\geometry.js",
+  "src\engine.js",
+  "src\project.js",
+  "src\media.js",
+  "src\tracker.js",
+  "src\export-worker.js",
+  "src\app.js",
+  "src\spotlight.css",
+  "src\translations.js",
+  "tests\spotlight.test.cjs",
+  "tests\mp4-inspect.cjs",
   "dependencies.json",
   "dependencies.lock.json",
   ".github\workflows\dependency-updates.yml",
@@ -240,9 +254,8 @@ if ([string]::IsNullOrWhiteSpace([string]$app.name)) { throw "app.config.json: n
 if ([string]::IsNullOrWhiteSpace([string]$app.slug)) { throw "app.config.json: slug is required" }
 if ([string]::IsNullOrWhiteSpace([string]$app.version)) { throw "app.config.json: version is required" }
 
-# The starter exports text. A replacement app need not export any files.
-if ($app.slug -eq "single-html-app-starter" -and -not $sourceText.Contains('id="outputFilename"')) {
-  throw "The starter must provide an editable output filename."
+if (-not $sourceText.Contains('id="outputFilename"')) {
+  throw "Spotlight Video must provide an editable output filename."
 }
 
 $buildArguments = @{}

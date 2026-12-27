@@ -3,127 +3,334 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const config=require('../app.config.json');
-const url=pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href;
-async function checkUndoAndCopy(page) {
-  const editor=page.locator('#editor'),sample=page.locator('#sampleButton'),clear=page.locator('#clearButton');
-  const copy=page.locator('#copyButton'),message=page.locator('#appToastMessage'),undo=page.locator('#appToastAction');
-  const original=await editor.inputValue();
-  await sample.click();
-  assert.notEqual(await editor.inputValue(),original);
-  await sample.click();
-  await undo.click();
-  assert.equal(await editor.inputValue(),original,'repeating Use sample must keep the original Undo target');
-
-  // Settle the native write only after the next user action, without OS permissions or sleeps.
-  await page.evaluate(()=>{
-    window.writes=[];
-    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-      writeText:()=>new Promise((resolve,reject)=>window.writes.push({resolve,reject}))
-    }});
-    document.execCommand=()=>false;
-  });
-  const settle=(outcome,index=0)=>page.evaluate(([outcome,index])=>{
-    window.writes.splice(index,1)[0][outcome]();
-  },[outcome,index]);
-
-  for(const outcome of ['resolve','reject']){
-    await copy.click();
-    await clear.click();
-    await clear.click();
-    const cleared=await message.textContent();
-    await page.locator('#outputFilename').focus();
-    await settle(outcome);
-    assert.equal(await message.textContent(),cleared,'a stale clipboard result replaced Clear');
-    assert.ok(await undo.isVisible());
-    assert.equal(await page.evaluate(()=>document.activeElement.id),'outputFilename');
-    await undo.click();
-    assert.equal(await editor.inputValue(),original);
-  }
-
-  await sample.click();
-  const restored=await message.textContent();
-  await copy.press('Enter');
-  await copy.press('Enter');
-  await settle('resolve',1);
-  const copied=await message.textContent();
-  assert.match(copied,/コピーしました|copied/i);
-  assert.ok(copied.includes(restored),'keep the Undo target clear alongside Copy feedback');
-  await settle('reject');
-  assert.equal(await message.textContent(),copied,'a superseded copy replaced a newer result');
-  assert.ok(await undo.isVisible());
-  await undo.click();
-  assert.equal(await editor.inputValue(),original);
-
-  await sample.click();
-  await copy.press('Enter');
-  await settle('reject');
-  assert.match(await message.textContent(),/コピーできません|could not copy/i);
-  assert.ok(await undo.isVisible(),'a current copy failure must not discard Undo');
-  await copy.click();
-  const waiting=page.waitForEvent('download');
-  await page.locator('#downloadButton').click();
-  await waiting;
-  const downloaded=await message.textContent();
-  assert.match(downloaded,/ダウンロード|download/i);
-  await settle('resolve');
-  assert.equal(await message.textContent(),downloaded,'a late copy replaced Download feedback');
-  assert.ok(await undo.isVisible());
-  await undo.click();
-  assert.equal(await editor.inputValue(),original);
-  // A denied write after focus moved must not even briefly focus/select the editor.
-  await copy.press('Enter');
-  await page.locator('#outputFilename').focus();
-  await editor.evaluate(e=>e.addEventListener('focus',()=>{e.dataset.refocused='yes';},{once:true}));
-  await settle('reject');
-  assert.equal(await editor.getAttribute('data-refocused'),null);
-  assert.match(await message.textContent(),/コピーできません|could not copy/i);
-
-  // Copying and switching languages do not start a new Undo window.
-  await page.clock.install();
-  await sample.click();
-  await page.clock.fastForward(2000);
-  await copy.click();
-  await settle('resolve');
-  await page.locator('#languageButton').click();
-  assert.equal(await undo.textContent(),'Undo');
-  assert.match(await message.textContent(),/sample/i);
-  await page.clock.fastForward(1500);
-  assert.ok(!(await undo.isVisible()),'reporting Copy should not extend Undo');
-  assert.match(await message.textContent(),/copied/i);
-  assert.ok(await page.locator('#appToast.show').isVisible());
+const inspect=require('./mp4-inspect.cjs');
+const engine=process.env.BK_BROWSER||'chromium';
+const local=name=>pathToFileURL(path.resolve(__dirname,'../dist/'+name)).href;
+const fixture=path.resolve(__dirname,'../assets/kitty-live.mp4');
+const tab=key=>'[data-mobile-page-target='+key+']';
+const option=(key,val)=>'[data-segments='+key+'] [data-value="'+val+'"]';
+async function settled(page) {
+  await page.waitForFunction(()=>['error','ready','result','empty'].includes(document.body.dataset.phase)
+    && !document.querySelector('#busy').open,null,{timeout:140000});
 }
-
-(async()=>{
- if(config.slug!=='single-html-app-starter')return;
- const browser=await require('playwright')[process.env.BK_BROWSER||'chromium'].launch();
- try {
-  for(const mode of ['normal','storage-denied','invalid-language','clipboard-denied','undo','undo-self-extract']){
-   const context=await browser.newContext({locale:'ja-JP',acceptDownloads:true,viewport:{width:390,height:844}});
-   try {
-    if(mode==='storage-denied')await context.addInitScript(()=>{Storage.prototype.setItem=function(){throw new Error('QuotaExceededError');};});
-    if(mode==='invalid-language')await context.addInitScript(slug=>{try{localStorage.setItem(slug+':language','corrupt-value');}catch{}},config.slug);
-    if(mode==='clipboard-denied')await context.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('denied');}}});document.execCommand=()=>{throw new Error('denied');};});
-    const page=await context.newPage(),errors=[],requests=[];page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>{if(/^https?:/i.test(r.url()))requests.push(r.url());});
-    await page.goto(mode==='undo-self-extract'?new URL('index.self-extract.html',url).href:url);const editor=page.locator('#editor'),status=page.locator('#saveStatus'),undo=page.locator('#appToastAction');await editor.waitFor();
-    await editor.fill('日本語 test 🐈');assert.equal(await page.locator('#characterCount').textContent(),'10');
-    if(mode==='storage-denied'){assert.match(await status.textContent(),/保存できません|unavailable/i);await page.locator('#languageButton').click();assert.match(await status.textContent(),/保存できません|unavailable/i);}
-    if(mode==='invalid-language')assert.ok(['ja','en'].includes(await page.locator('html').getAttribute('lang')));
-    if(mode==='clipboard-denied'){await page.locator('#copyButton').click();assert.match(await page.locator('#appToastMessage').textContent(),/コピーできません|could not copy/i);}
-    if(mode.startsWith('undo'))await checkUndoAndCopy(page);
-    if(mode==='normal'){
-     await page.locator('#clearButton').click();assert.equal(await editor.inputValue(),'');await undo.click();assert.equal(await editor.inputValue(),'日本語 test 🐈');
-     await page.locator('#clearButton').click();await editor.fill('newer edit');assert.ok(!(await undo.isVisible()));assert.equal(await editor.inputValue(),'newer edit');
-     await page.locator('#sampleButton').click();await editor.fill('latest');assert.ok(!(await undo.isVisible()));
-     const filename=page.locator('#outputFilename');await filename.fill('CON.bad:report.txt');
-     const waiting=page.waitForEvent('download');await page.locator('#downloadButton').click();const download=await waiting;
-     assert.equal(download.suggestedFilename(),'CON-file.bad-report.txt');assert.equal(await fs.readFile(await download.path(),'utf8'),'latest');
-     await page.reload();assert.equal(await editor.inputValue(),'latest');
-     await page.locator('#helpButton').focus();await page.keyboard.press('Enter');assert.ok(await page.locator('#helpDialog').isVisible());await page.keyboard.press('Escape');assert.ok(!(await page.locator('#helpDialog').isVisible()));
-     await editor.fill('x'.repeat(100000));assert.equal((await page.locator('#characterCount').textContent()).replace(/[^0-9]/g,''),'100000');
-    }
-    assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
-   }finally{await context.close();}
+async function healthy(page) {
+  await settled(page);
+  assert.equal(await page.locator('#warning').isVisible(),false,await page.locator('#warningText').textContent());
+}
+async function put(page,sel,value) {
+  await page.locator(sel).evaluate((el,v)=>{
+    el.value=String(v);
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  },value);
+}
+async function seek(page,frame){
+  await put(page,'#seek',frame);
+  await page.waitForFunction(n=>document.querySelector('#seek').value===String(n) &&
+    document.querySelector('#viewer').getAttribute('aria-busy')!=='true' &&
+    document.querySelector('#seek').getAttribute('aria-valuetext')===document.querySelector('#atTime').textContent,frame);
+}
+async function subject(page,x,y) {
+  const canvas=page.locator('#sourceCanvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const r=await canvas.boundingBox();
+  await page.mouse.click(r.x+r.width*x,r.y+r.height*y);
+}
+async function download(page,loc) {
+  const [file]=await Promise.all([page.waitForEvent('download',{timeout:40000}),loc.click()]);
+  assert.equal(await file.failure(),null);
+  return {name:file.suggestedFilename(),data:await fs.readFile(await file.path())};
+}
+async function getProject(page) {
+  const file=await download(page,page.locator('#saveProject'));
+  const object=JSON.parse(file.data.toString());
+  assert.equal(object.kind,'SpotlightVideo');
+  return {file,object};
+}
+async function openDemo(page) {
+  await page.locator('#demoButton').click();
+  await settled(page);
+  if(await page.locator('#warning').isVisible()) {
+    const message=await page.locator('#warningText').innerText();
+    assert.match(message,/形式|ブラウザ|codec|unavailable/);
+    console.log(engine+' reports unsupported platform codec. Verified guidance for the built-in video.');
+    return false;
   }
- }finally{await browser.close();}
+  assert.equal(await page.locator('#seek').getAttribute('max'),'239');
+  assert.ok(await page.locator('#saveProject').isDisabled());
+  return true;
+}
+async function checkFile(page) {
+  await page.goto(local('index.html'),{timeout:60000});
+  await page.locator('#chooseVideo').waitFor();
+  assert.ok((await page.evaluate(()=>StandaloneAssets.list())).includes('spotlight/nanodet'));
+  await page.locator('#filesInput').setInputFiles({name:'empty.mp4',mimeType:'video/mp4',buffer:Buffer.alloc(0)});
+  await page.locator('#warning').waitFor();assert.ok(await page.locator('#editor').isHidden());
+  await page.locator('#videoInput').setInputFiles({name:'wrong.mov',mimeType:'video/quicktime',buffer:Buffer.from('not a valid media sample')});
+  await page.locator('#warning').waitFor();
+  assert.equal(await page.locator('#videoInput').inputValue(),'');
+  if(!await openDemo(page)) return;
+  if(engine!=='webkit') await page.context().setOffline(true);
+  console.log(engine+' opened an 8-second MP4 directly from the readable file');
+  await page.locator('#next').click();
+  await page.waitForFunction(()=>document.querySelector('#seek').getAttribute('aria-valuetext')==='00:00.03');
+  await page.locator('#previous').click();
+  await page.waitForFunction(()=>document.querySelector('#seek').getAttribute('aria-valuetext')==='00:00.00');
+  await page.locator('#play').click();
+  await page.waitForFunction(()=>+document.querySelector('#seek').value>=2);
+  await page.locator('#play').click();
+  await seek(page,0);
+  await page.locator('#trackSettings summary').click();
+  // All engines exercise pattern tracking. Chromium also loads the actual
+  // local ONNX models, in a worker with the network disabled.
+  if(engine!=='chromium') await page.locator('#tracking').selectOption('patch');
+  await page.locator('#trackSettings summary').click();
+  await subject(page,.504,.555);
+  await healthy(page);
+  assert.ok((await page.locator('#reviewList .event').count())>=1);
+  const baseline=await getProject(page);
+  const sub=baseline.object.subjects[0];
+  assert.ok(sub.path.length>=75 && sub.anchors.length===1);
+  assert.ok(Math.abs(sub.path.find(p=>Math.abs(p.t-4)<.04).x-.262)<.09,'must follow the selected performer through the crossing');
+  assert.ok(sub.path.at(-1).x>.44,'subject returns to the centre');
+  assert.doesNotMatch(baseline.file.data.toString(),/embedding|landmarks|data:video|signature|base64/);
+  await page.locator('#reviewList .event .tool').first().click();
+  await page.waitForFunction(()=>+document.querySelector('#seek').value>30);
+  await page.locator('#reviewList .event .tool:last-child').first().click();
+  await page.locator('#undo').click();assert.ok(await page.locator('#redo').isEnabled());
+  await page.locator('#redo').click();
+  await seek(page,90);
+  await subject(page,.31,.55);
+  assert.ok(await page.locator('#track').isVisible());
+  await page.locator('#track').click();
+  await page.locator('#stop').click();
+  await healthy(page);
+  const stopped=(await getProject(page)).object;
+  assert.deepEqual(stopped.subjects[0].path,sub.path,'cancelled tracking must not commit partial data');
+  assert.equal(stopped.subjects[0].anchors.length,2);
+  await page.locator('#jump').click();
+  assert.equal(await page.locator('#jump').getAttribute('aria-pressed'),'true');
+  await page.locator('#missing').click();
+  await page.locator('#absence').selectOption('cut');
+  await seek(page,105);
+  await page.locator('#missing').click();
+  const edited=(await getProject(page)).object;
+  assert.deepEqual(edited.subjects[0].gaps,[{a:3,b:3.5,mode:'cut'}]);
+  assert.deepEqual(edited.subjects[0].cuts,[3]);
+  await page.locator(tab('framing')).click();
+  assert.ok(await page.locator('#guide').isChecked());
+  const image=async()=>page.locator('#resultCanvas').evaluate(c=>c.toDataURL('image/png'));
+  const withGuide=await image();
+  await page.locator('#guide').uncheck();
+  assert.ok(withGuide!==await image(),'switching off overview guides must change the preview');
+  await page.locator(option('layout','solo')).click();
+  assert.ok(await page.locator('#guideField').isHidden());
+  await page.locator(option('ratio','1:1')).click();
+  await page.locator(option('follow','lock')).click();
+  await put(page,'#zoom',1.75);await put(page,'#speed',5);await put(page,'#stabilize',37);
+  await page.locator('#languageButton').click();
+  assert.equal(await page.locator('#zoom').inputValue(),'1.75');
+  assert.equal(await page.locator('#stabilizeValue').textContent(),'37%');
+  assert.equal(await page.locator(option('ratio','1:1')).getAttribute('aria-pressed'),'true');
+  await page.locator(tab('subjects')).click();
+  await page.locator('#addSubject').click();
+  await page.locator('#keyframe').click();
+  assert.equal(await page.locator('#subjectList .subject').count(),2);
+  await page.locator('#subjectList .subject-select').first().click();
+  await page.locator(tab('exporting')).click();
+  await page.locator('#outputFilename').fill('My:clip.mp4');
+  await page.locator('#quality').selectOption('720');
+  await page.locator('#languageButton').click();
+  assert.equal(await page.locator('#outputFilename').inputValue(),'My:clip.mp4');
+  const saved=await getProject(page);
+  assert.equal(saved.file.name,'My_clip.spotlight.json');
+  assert.equal(saved.object.settings.zoom,1.75);
+  assert.equal(saved.object.subjects.length,2);
+  assert.equal(saved.object.settings.follow,'lock');
+  await page.locator('#undo').click();
+  assert.equal(await page.locator('#outputFilename').inputValue(),'My:clip.mp4');
+  await page.locator('#redo').click();
+  assert.equal(await page.locator('#quality').inputValue(),'720');
+  await page.waitForFunction(()=>!document.querySelector('#trial').disabled || !document.querySelector('#exportIssue').textContent.includes('確認中'));
+  if(await page.locator('#trial').isEnabled()){
+    await page.locator('#trial').click();await healthy(page);
+    await page.locator('#downloadResult').waitFor();
+    const file=await download(page,page.locator('#downloadResult'));
+    assert.equal(file.name,'My_clip-test.mp4');
+    assert.equal(file.data.subarray(4,8).toString(),'ftyp');
+    assert.ok(file.data.length>2000);
+    const track=inspect(file.data);
+    assert.deepEqual([track.width,track.height,track.codec,track.frames,track.audio],[720,720,'avc1',90,false]);
+    assert.ok(Math.abs(track.duration-3)<.001);
+    // The encoder validates sample count and size from the completed MP4.
+    // Independently check the native player whenever supported by the host.
+    const parsed=await page.evaluate(async()=>{
+      const el=document.getElementById('finishedVideo');
+      if(!el.readyState && !el.error)await new Promise(resolve=>{
+        el.addEventListener('loadedmetadata',resolve,{once:true});el.addEventListener('error',resolve,{once:true});
+        setTimeout(resolve,4000);
+      });
+      return [el.videoWidth,el.videoHeight,el.duration,el.src===document.getElementById('downloadResult').href];
+    });
+    assert.equal(parsed[3],true);
+    if(parsed[0]) {assert.deepEqual(parsed.slice(0,2),[720,720]);assert.ok(Math.abs(parsed[2]-3)<.08);}
+    await page.locator('#closeResult').click();
+    console.log(engine+' exported and downloaded '+file.name+' ('+file.data.length+' bytes)');
+    await page.locator('#batch').selectOption('all');
+    await page.locator('.trim-details summary').click();
+    await seek(page,12);await page.locator('#trimEnd').click();
+    assert.ok(await page.locator('#results').isHidden(),'an edit invalidates previous output');
+    await page.locator('#export').click();await healthy(page);
+    assert.equal(await page.locator('#resultList a[download]').count(),2);
+    const batchNames=await page.locator('#resultList a').evaluateAll(els=>els.map(e=>e.download));
+    assert.notEqual(batchNames[0],batchNames[1]);
+    for (const [i,name] of batchNames.entries()) {
+      const part=await download(page,page.locator('#resultList a').nth(i));
+      assert.equal(part.name,name);
+      assert.equal(inspect(part.data).frames,13);
+    }
+  }else{
+    assert.match(await page.locator('#exportIssue').textContent(),/H.264/);
+    console.log(engine+' lacks an H.264 encoder. Verified the disabled control and message.');
+  }
+  const wrong={...saved.object,source:{...saved.object.source,tag:'different'}};
+  await page.locator('#projectInput').setInputFiles({name:'wrong.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(wrong))});
+  await page.locator('#warning').waitFor();
+  assert.match(await page.locator('#warningText').textContent(),/一致しません/);
+  await page.locator('#clearWarning').click();
+  await page.locator('#closeVideo').click();await page.locator('#appConfirmCancel').click();
+  assert.ok(await page.locator('#editor').isVisible());
+  await page.locator('#closeVideo').click();await page.locator('#appConfirmOk').click();
+  assert.ok(await page.locator('#editor').isHidden());
+  await page.locator('#videoInput').setInputFiles(fixture);await healthy(page);
+  assert.equal(await page.locator('#subjectList .subject').count(),1);
+  assert.ok(await page.locator('#results').isHidden());
+  await page.locator('#projectInput').setInputFiles({name:saved.file.name,mimeType:'application/json',buffer:saved.file.data});
+  await page.waitForFunction(()=>document.querySelectorAll('#subjectList .subject').length===2);
+  assert.equal(await page.locator('#outputFilename').inputValue(),'My:clip.mp4');
+  assert.equal(await page.locator('#stabilize').inputValue(),'37');
+  await page.locator('#saveProject').click();
+  await page.context().setOffline(false);
+  await page.reload({timeout:60000});
+  await page.locator('#demoButton').click();
+  if(await page.evaluate(()=>{try{return !!sessionStorage.getItem('spotlight-video:session');}catch{return false;}})){
+    await page.locator('#appConfirmOk').click();
+    assert.equal(await page.locator('#subjectList .subject').count(),2);
+  }
+  console.log(engine+' verified corrections, cancellation, history, batch, source change and project import');
+}
+async function checkHosted(browser) {
+  // Simulate an HTTPS subdirectory without deploying anywhere. There is
+  // exactly one permitted response, no server for scripts, models or WASM.
+  const url='https://pages.example.test/htmlapps-spotlight-video/';
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  try {
+    const calls=[],errors=[];
+    await context.route(/^https?:/,route=>{
+      calls.push(route.request().url());
+      return calls.length===1 && calls[0]===url ?
+        route.fulfill({path:path.join(__dirname,'../dist/index.html'),contentType:'text/html; charset=utf-8'}) : route.abort();
+    });
+    const page=await context.newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,240));});
+    await page.goto(url,{timeout:60000});
+    await page.locator('#chooseVideo').waitFor();
+    assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),/connect-src 'none'/);
+    if(engine!=='webkit') await context.setOffline(true);
+    // A real File on the drop target exercises the same validation and
+    // media path as the picker, including long Unicode names.
+    await page.setViewportSize({width:1360,height:900});
+    await page.evaluate(()=>{
+      const dt=new DataTransfer();
+      dt.items.add(new File([StandaloneAssets.bytes('spotlight','demo')],'発表会'.repeat(26)+'.mp4',{type:'video/mp4'}));
+      document.querySelector('#dropzone').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));
+    });
+    await settled(page);
+    if(await page.locator('#editor').isVisible()){
+      await page.setViewportSize({width:320,height:640});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.locator('#trackSettings summary').press('Enter');
+      await page.locator('#tracking').selectOption('patch');
+      await page.locator('#sourceCanvas').focus();
+      await page.keyboard.press('Shift+ArrowDown');
+      await page.keyboard.press('Enter');
+      await healthy(page);
+      assert.ok(await page.locator('#saveProject').isEnabled());
+      await page.locator(tab('framing')).press('Enter');
+      await page.locator(option('ratio','16:9')).press('Space');
+      assert.equal(await page.locator(option('ratio','16:9')).getAttribute('aria-pressed'),'true');
+    }else{
+      assert.match(await page.locator('#warningText').innerText(),/形式|ブラウザ/);
+    }
+    assert.deepEqual(errors,[]);assert.deepEqual(calls,[url]);
+    console.log(engine+' verified keyboard control, drop, long name and a single HTTPS request');
+  }finally{await context.close();}
+}
+async function checkCompressed(browser){
+  const context=await browser.newContext({viewport:{width:390,height:775},hasTouch:true});
+  try{
+    const page=await context.newPage();
+    const external=[],errors=[];
+    page.on('request',r=>{if(/^https?:/.test(r.url())) external.push(r.url());});
+    page.on('pageerror',e=>errors.push(e.message));
+    await context.route(/^https?:/,route=>route.abort());
+    await page.addInitScript(()=>{
+      for(const name of ['sessionStorage','localStorage']) Object.defineProperty(window,name,{configurable:true,get(){throw new DOMException('Unavailable','SecurityError');}});
+    });
+    await page.goto(local('index.self-extract.html'),{timeout:60000});
+    await page.locator('#demoButton').waitFor({timeout:40000});
+    if(await openDemo(page)){
+      const rail=page.locator('#rail');
+      await rail.scrollIntoViewIfNeeded();
+      const r=await rail.boundingBox();
+      await page.touchscreen.tap(r.x+r.width*.51,r.y+r.height/2);
+      await page.waitForFunction(()=>Math.abs(+document.querySelector('#seek').value-122)<3);
+      await page.mouse.click(r.x+r.width*.26,r.y+r.height/2);
+      await page.waitForFunction(()=>Math.abs(+document.querySelector('#seek').value-62)<3);
+      await seek(page,0);
+      await page.locator('#sourceCanvas').focus();
+      await page.keyboard.press('ArrowLeft');
+      await page.locator('#keyframe').tap();
+      assert.ok(await page.locator('#saveProject').isEnabled(),'manual position after a rapid scrub');
+      await page.locator(tab('framing')).tap();
+      const overview=page.locator('#pickOverview');
+      for (const [ratio,x,y] of [['9:16',.72,.59],['16:9',.24,.61]]) {
+        await page.locator(option('ratio',ratio)).tap();
+        assert.ok(await page.locator('#resultCanvas').isVisible());
+        const [w,h]=await page.locator('#resultCanvas').evaluate(c=>[c.width,c.height]);
+        const [a,b]=ratio.split(':').map(Number);
+        assert.ok(Math.abs(w/h-a/b)<.02);
+        await overview.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+        const r=await overview.boundingBox();
+        assert.ok(Math.abs(r.width/r.height-16/9)<.04,'letterbox must not accept subject taps');
+        await overview.tap({position:{x:r.width*x,y:r.height*y}});
+        const corrected=(await getProject(page)).object.subjects[0].anchors[0];
+        assert.ok(Math.abs(corrected.x-x)<.03 && Math.abs(corrected.y-y)<.03,
+          'mobile overview to original coordinates '+ratio+' '+JSON.stringify(corrected));
+      }
+      await page.locator('#languageButton').tap();
+      assert.ok(await page.locator('#saveProject').isEnabled());
+    }
+    assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+    console.log(engine+' verified the self-extractor with touch and denied storage');
+  } finally {await context.close();}
+}
+(async()=>{
+  const browser=await require('playwright')[engine].launch();
+  try{
+    const context=await browser.newContext({viewport:{width:1360,height:900},acceptDownloads:true});
+    try {
+      const page=await context.newPage();
+      const errors=[],requests=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,220));});
+      page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+      await context.route(/^https?:/,route=>route.abort());
+      await checkFile(page);
+      assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+    }finally{await context.close();}
+    await checkCompressed(browser);
+    await checkHosted(browser);
+  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

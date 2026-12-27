@@ -126,7 +126,7 @@ $wrapper = @"
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="robots" content="noindex,nofollow">
   <meta name="generator" content="single-html-app-template self-extract builder">
   <meta name="self-extract-source-sha256" content="$sourceSha256">
@@ -157,7 +157,7 @@ $wrapper = @"
     <p>&#x5916;&#x90E8;&#x901A;&#x4FE1;&#x306F;&#x3042;&#x308A;&#x307E;&#x305B;&#x3093;&#x3002; / No network request is made.</p>
     <pre id="error" role="alert"></pre>
   </main>
-  <script id="self-extract-payload" type="application/octet-stream">$payloadBase64</script>
+  <div id="self-extract-payload" hidden>$payloadBase64</div>
   <script>
   (() => {
     "use strict";
@@ -214,10 +214,8 @@ $wrapper = @"
 "@
 
 $wrapperBytes = [System.Text.Encoding]::UTF8.GetBytes($wrapper)
-foreach ($byte in $wrapperBytes) {
-  if ($byte -gt 0x7f) {
-    throw "The generated self-extracting wrapper must remain ASCII-only. Encode non-ASCII loader text before writing the file."
-  }
+if ($wrapper -match '[^\x00-\x7f]') {
+  throw "The generated self-extracting wrapper must remain ASCII-only."
 }
 
 $outputDirectory = Split-Path -Parent $OutputPath

@@ -14,8 +14,8 @@ $LockPath = Join-Path $Root "dependencies.lock.json"
 $CacheRoot = Join-Path $Root ".cache"
 New-Item -ItemType Directory -Force -Path $CacheRoot | Out-Null
 
-if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) {
-  throw "tar.exe was not found. Use a current Windows 10/11 environment, or install bsdtar and expose it as tar.exe."
+if (-not (Get-Command tar -ErrorAction SilentlyContinue)) {
+  throw "tar was not found. Use Windows 10/11 or install tar."
 }
 
 $config = Read-DependencyJson $DependenciesPath
@@ -80,8 +80,8 @@ function Get-ValidatedLockEntry([object]$Dependency) {
 
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $extractRoot
   New-Item -ItemType Directory -Force -Path $extractRoot | Out-Null
-  & tar.exe -xzf $archivePath -C $extractRoot | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "tar.exe failed while extracting $archivePath" }
+  & tar -xzf $archivePath -C $extractRoot | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "tar failed while extracting $archivePath" }
 
   $packageJsonPath = Join-Path $packageDir "package.json"
   if (-not (Test-Path $packageJsonPath)) { throw "package.json was not found in $packageDir" }

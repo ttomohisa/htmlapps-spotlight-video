@@ -1,4 +1,56 @@
 {
   "$schema": "./schemas/dependencies.schema.json",
-  "dependencies": []
+  "dependencies": [
+    {
+      "id": "media",
+      "package": "mediabunny",
+      "version": "1.66.8",
+      "license": "MPL-2.0",
+      "homepage": "https://mediabunny.dev/",
+      "updates": {
+        "policy": "patch"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "dist/bundles/mediabunny.min.cjs",
+          "mime": "text/javascript",
+          "compression": "gzip",
+          "stripSourceMapComment": true
+        }
+      ]
+    },
+    {
+      "id": "ort",
+      "package": "onnxruntime-web",
+      "version": "1.22.0",
+      "license": "MIT",
+      "homepage": "https://onnxruntime.ai/",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "loader",
+          "path": "dist/ort.wasm.min.js",
+          "mime": "text/javascript",
+          "compression": "gzip",
+          "stripSourceMapComment": true
+        },
+        {
+          "key": "glue",
+          "path": "dist/ort-wasm-simd-threaded.mjs",
+          "mime": "text/javascript",
+          "compression": "gzip",
+          "stripSourceMapComment": true
+        },
+        {
+          "key": "wasm",
+          "path": "dist/ort-wasm-simd-threaded.wasm",
+          "mime": "application/wasm",
+          "compression": "gzip"
+        }
+      ]
+    }
+  ]
 }

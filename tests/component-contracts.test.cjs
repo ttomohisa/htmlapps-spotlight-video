@@ -24,9 +24,25 @@ test('file export normalization prevents unsafe names and duplicate suffix',()=>
  assert.throws(()=>normalize('x','../bad'));
  assert.ok(new TextEncoder().encode(normalize('猫'.repeat(120))).length<=240);
 });
-test('starter Japanese and English translation dictionaries contain the same keys',{skip:require('../app.config.json').slug!=='single-html-app-starter'},()=>{
- const src=read('src/index.template.html');const start=src.indexOf('const translations = '),end=src.indexOf('const storageKeys = ',start);
- const c=vm.createContext({});vm.runInContext(src.slice(start,end)+';globalThis.translations=translations;',c);
- assert.deepEqual(Object.keys(c.translations.ja).sort(),Object.keys(c.translations.en).sort());
- for(const m of src.matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g))assert.ok(Object.hasOwn(c.translations.ja,m[1]),'missing '+m[1]);
+test('Spotlight Video translates static controls, help and dynamic messages in all three languages',()=>{
+  const c=vm.createContext({});
+  vm.runInContext(read('src/translations.js')+';globalThis.words=translations;',c);
+  const dict=c.words;
+  for (const language of ['ja','en','ko']) {
+    assert.deepEqual(Object.keys(dict[language]).sort(),Object.keys(dict.en).sort());
+    for (const [key,text] of Object.entries(dict[language])) {
+      assert.ok(text.trim(),language+' '+key);
+      const names=s=>Array.from(s.matchAll(/\{\w+\}/g),m=>m[0]).sort();
+      assert.deepEqual(names(text),names(dict.en[key]),language+' '+key);
+    }
+  }
+  for (const m of read('src/index.template.html').matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g))
+    assert.ok(Object.hasOwn(dict.ja,m[1]),m[1]);
+  for(const file of ['app','media','project','tracker']) {
+    for (const m of read('src/'+file+'.js').matchAll(/\b(?:tr|warn|Error)\('([a-zA-Z]+)'/g))
+      if (m[1]) assert.ok(Object.hasOwn(dict.en,m[1]),file+' '+m[1]);
+  }
 });
+
+// Keep these app checks in both existing CI test entry points.
+require('./spotlight.test.cjs');

@@ -1,4 +1,4 @@
-"""Package or verify the tracked template source ZIP, including screenshots and dotfiles."""
+"""Package or verify Spotlight Video sources, including models, screenshots and dotfiles."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -8,8 +8,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true", help="Verify the existing ZIP without modifying it.")
 args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
-output = root / "htmlapps-template.zip"
-excluded = {"htmlapps-template.zip", ".github/workflows/refresh-template-assets-once.yml"}
+output = root / "spotlight-video-source.zip"
+excluded = {output.name, "spotlight-video.html", ".github/workflows/refresh-template-assets-once.yml"}
 tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode("utf-8").split("\0")
 names = sorted(name for name in tracked if name and name not in excluded)
 for name in names:

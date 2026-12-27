@@ -1,0 +1,39 @@
+{
+  "assets": [
+    {
+      "key": "nanodet",
+      "path": "vendor/nanodet.onnx",
+      "mime": "application/octet-stream",
+      "compression": "gzip",
+      "sha256": "4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186"
+    },
+    {
+      "key": "yunet",
+      "path": "vendor/yunet.onnx",
+      "mime": "application/octet-stream",
+      "compression": "gzip",
+      "sha256": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0"
+    },
+    {
+      "key": "sface",
+      "path": "vendor/sface.onnx",
+      "mime": "application/octet-stream",
+      "compression": "gzip",
+      "sha256": "f40114bfd75760db5207aef0ed61e1279de471e400f0115869ffdcaaf0f77d56"
+    },
+    {
+      "key": "demo",
+      "path": "assets/kitty-live.mp4",
+      "mime": "video/mp4",
+      "compression": "none",
+      "sha256": "7a0cec09795874ab24537df0a1461b161312e613a7ebd4c02d1ebcf965d7ecac"
+    },
+    {
+      "key": "poster",
+      "path": "assets/kitty-live.webp",
+      "mime": "image/webp",
+      "compression": "none",
+      "sha256": "fe33927150bd038c44bf3ab86633df67e3ce3e9a3fced007bcaac77c4989484e"
+    }
+  ]
+}

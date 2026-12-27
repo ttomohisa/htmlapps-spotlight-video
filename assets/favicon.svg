@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="App icon">
-  <rect width="64" height="64" rx="16" fill="#16624F"/>
-  <path d="M18 16h20l8 8v24H18z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M38 16v8h8M25 34h14M25 42h10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#16624f"/>
+  <path d="M21 11H15a4 4 0 0 0-4 4v8m32-12h6a4 4 0 0 1 4 4v8M11 41v8a4 4 0 0 0 4 4h6m22 0h6a4 4 0 0 0 4-4v-8" stroke="#e3fbf0" stroke-width="4.3" stroke-linecap="round" fill="none"/>
+  <path d="M23 20.6q0-4.3 4-2.1l18 11.1q3.6 2.4 0 4.8l-18 11.1q-4 2.2-4-2.1Z" fill="#fff"/>
+  <circle cx="51" cy="13" r="6.8" stroke="#16624f" stroke-width="3" fill="#ffd17b"/>
 </svg>

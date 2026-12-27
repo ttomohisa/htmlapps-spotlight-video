@@ -48,12 +48,9 @@ function Get-FaviconHref([string]$Html) {
 
 if (-not (Test-Path $Path)) { throw "Self-extracting HTML was not found: $Path" }
 $wrapperBytes = [System.IO.File]::ReadAllBytes($Path)
-foreach ($byte in $wrapperBytes) {
-  if ($byte -gt 0x7f) {
-    throw "The self-extracting loader must be ASCII-only to avoid Windows PowerShell 5.1 source-encoding regressions."
-  }
-}
-$html = [System.Text.Encoding]::ASCII.GetString($wrapperBytes)
+# Use a strict decoder instead of a per-byte PowerShell loop.
+$ascii = [Text.Encoding]::GetEncoding(20127, [Text.EncoderFallback]::ExceptionFallback, [Text.DecoderFallback]::ExceptionFallback)
+$html = $ascii.GetString($wrapperBytes)
 
 $checks = @(
   @{ Message = "HTML document marker is missing"; Failed = -not $html.TrimStart().StartsWith("<!doctype html>", [StringComparison]::OrdinalIgnoreCase) },
@@ -61,7 +58,7 @@ $checks = @(
   @{ Message = "Viewport metadata is missing"; Failed = $html -notmatch '<meta\s+name=["'']viewport["'']' },
   @{ Message = "The inherited favicon is missing"; Failed = [string]::IsNullOrWhiteSpace((Get-FaviconHref $html)) },
   @{ Message = "The inherited favicon is not embedded"; Failed = -not (Get-FaviconHref $html).StartsWith("data:", [StringComparison]::OrdinalIgnoreCase) },
-  @{ Message = "The self-extract payload is missing"; Failed = $html -notmatch '<script\s+id=["'']self-extract-payload["'']\s+type=["'']application/octet-stream["'']>' },
+  @{ Message = "The self-extract payload is missing"; Failed = $html -notmatch '<div\s+id=["'']self-extract-payload["'']\s+hidden>' },
   @{ Message = "The gzip decompressor is missing"; Failed = $html -notmatch 'new\s+DecompressionStream\(["'']gzip["'']\)' },
   @{ Message = "connect-src 'none' is missing"; Failed = $html -notmatch "connect-src\s+'none'" },
   @{ Message = "An external script URL remains"; Failed = $html -match '<script[^>]+src\s*=\s*["'']https?://' },
@@ -75,7 +72,7 @@ foreach ($check in $checks) {
 
 $payloadMatch = [regex]::Match(
   $html,
-  '<script\s+id=["'']self-extract-payload["'']\s+type=["'']application/octet-stream["'']>(?<payload>[A-Za-z0-9+/=\r\n]+)</script>',
+  '<div\s+id=["'']self-extract-payload["'']\s+hidden>(?<payload>[A-Za-z0-9+/=\r\n]+)</div>',
   [System.Text.RegularExpressions.RegexOptions]::Singleline
 )
 if (-not $payloadMatch.Success) { throw "The embedded Base64 payload could not be parsed." }
@@ -112,10 +109,8 @@ if (-not [string]::IsNullOrWhiteSpace($ExpectedSourcePath)) {
   if ($expectedBytes.Length -ne $restoredBytes.Length) {
     throw "Restored payload length does not match the source HTML."
   }
-  for ($index = 0; $index -lt $expectedBytes.Length; $index += 1) {
-    if ($expectedBytes[$index] -ne $restoredBytes[$index]) {
-      throw "Restored payload differs from the source HTML at byte $index."
-    }
+  if (-not [String]::Equals([Convert]::ToBase64String($expectedBytes), [Convert]::ToBase64String($restoredBytes), [StringComparison]::Ordinal)) {
+    throw "Restored payload differs from the source HTML."
   }
 
   $expectedHtml = [System.Text.Encoding]::UTF8.GetString($expectedBytes)
