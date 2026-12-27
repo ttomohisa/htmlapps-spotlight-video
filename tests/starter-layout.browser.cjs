@@ -131,6 +131,36 @@ async function checkClipboard(page){
   await page.keyboard.press('Escape');
   await page.locator('#helpDialog').waitFor({state:'hidden'});
 }
+async function checkOverviewSwitch(page){
+  // Give ResizeObserver time to see the hidden panel, then measure in the
+  // very same task as the switch back. A second resize must not be needed.
+  await page.locator('[data-mobile-page-target=framing]').click();
+  await page.locator('.view-switch button[data-view=source]').click();
+  const geometry=await page.evaluate(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const select=value=>document.querySelector('.view-switch button[data-view='+value+']').click();
+    const measure=()=>{
+      select('result');
+      const image=document.querySelector('#resultCanvas').getBoundingClientRect();
+      const pick=document.querySelector('#pickOverview').getBoundingClientRect();
+      return {width:pick.width,height:pick.height,x:pick.left-image.left,y:pick.top-image.top,
+        imageWidth:image.width,imageHeight:image.height};
+    };
+    const portrait=measure();
+    select('source');
+    document.querySelector('[data-segments=ratio] [data-value="16:9"]').click();
+    return [portrait,measure()];
+  });
+  for (const rect of geometry) {
+    assert.ok(rect.width>0 && rect.height>0,'the overview must be tappable immediately after switching views');
+    assert.ok(Math.abs(rect.width/rect.height-16/9)<.025);
+    assert.ok(Math.abs(rect.x)<1 && rect.y>=-1 && rect.y+rect.height<=rect.imageHeight+1);
+  }
+  const [portrait,landscape]=geometry;
+  assert.ok(Math.abs(portrait.width-portrait.imageWidth)<1 && Math.abs(portrait.y)<1);
+  assert.ok(Math.abs(landscape.width-.63*landscape.imageWidth)<1);
+  assert.ok(Math.abs(2*landscape.y+landscape.height-landscape.imageHeight)<1);
+}
 async function table(page,available){
   if(!available) return;
   await page.locator('#demoButton').click();
@@ -168,6 +198,7 @@ async function table(page,available){
       assert.equal(await page.locator('#fileName').textContent(),name);
     }
   }
+  await checkOverviewSwitch(page);
 }
 (async()=>{
   const engine=process.env.BK_BROWSER||'chromium';

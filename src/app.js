@@ -370,7 +370,11 @@ let positionedLayout=null;
 function positionOverview() {
   if (!state.camera || overview.hidden) return;
   const canvas=$('#resultCanvas');
-  const image=canvas.getBoundingClientRect(), screen=$('#resultScreen').getBoundingClientRect();
+  const image=canvas.getBoundingClientRect();
+  // A hidden mobile view has no CSS box. Its zero size must not replace
+  // the last usable hit target before the next ResizeObserver delivery.
+  if (!image.width || !image.height) return;
+  const screen=$('#resultScreen').getBoundingClientRect();
   const r=overviewRect(state.camera,canvas.width,canvas.height);
   Object.assign(overview.style,{
     left:image.left-screen.left+image.width*r.x/canvas.width+'px',
@@ -672,6 +676,9 @@ function syncTransport() {
 function showView(value) {
   state.view=value;
   $('#editor').dataset.view=value;
+  // Switching tabs can reveal a canvas with the same camera layout.
+  // Compute the hit target during the switch, before the first tap.
+  positionedLayout=null;
   for (const el of all('.view-switch button')) el.setAttribute('aria-pressed',el.dataset.view===value);
   if (state.camera) updateFrame();
 }
@@ -692,6 +699,7 @@ function selectTab(key,scroll=true) {
 for (const tab of all('#tabs button')) tab.onclick=()=>{finishName();selectTab(tab.dataset.mobilePageTarget);};
 function expandView(expand) {
   $('#editor').classList.toggle('expanded',expand);
+  positionOverview();
   $('.app-header').inert=expand;
   $('.filebar').inert=expand;
   $('.inspector').inert=expand;
