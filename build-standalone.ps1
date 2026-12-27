@@ -275,6 +275,18 @@ foreach ($dependency in $dependencies) {
     $configuredMime = ""
     if ($asset.PSObject.Properties.Name -contains "mime") { $configuredMime = [string]$asset.mime }
     $mime = if ([string]::IsNullOrWhiteSpace($configuredMime)) { Get-MimeType $assetPath } else { $configuredMime }
+    # Some npm bundles ship the WASM binary inside a JS data URL. Store
+    # the original binary directly, without executing the package loader.
+    $expectedWasm = ""
+    if ($asset.PSObject.Properties.Name -contains "extractInlineWasmSha256") {
+      $expectedWasm = [string]$asset.extractInlineWasmSha256
+      if ($expectedWasm -cnotmatch '^[a-f0-9]{64}$' -or $mime -ne "application/wasm") {
+        throw "Invalid embedded WASM configuration for $id/$key."
+      }
+      $inline = [regex]::Matches([Text.Encoding]::UTF8.GetString($bytes), 'data:application/(?:octet-stream|wasm);base64,([A-Za-z0-9+/=]+)')
+      if ($inline.Count -ne 1) { throw "Expected one embedded WASM binary for $id/$key." }
+      $bytes = [Convert]::FromBase64String($inline[0].Groups[1].Value)
+    }
     $shaAlgorithm = [Security.Cryptography.SHA256]::Create()
     try {
       $hashBytes = $shaAlgorithm.ComputeHash($bytes)
@@ -282,6 +294,9 @@ foreach ($dependency in $dependencies) {
       $shaAlgorithm.Dispose()
     }
     $sha = ($hashBytes | ForEach-Object { $_.ToString("x2") }) -join ""
+    if ($expectedWasm -and $sha -cne $expectedWasm) {
+      throw "Extracted WASM checksum mismatch for $id/$key."
+    }
 
     $compressionSetting = "none"
     if ($asset.PSObject.Properties.Name -contains "compression") { $compressionSetting = ([string]$asset.compression).ToLowerInvariant() }

@@ -428,6 +428,9 @@ async function checkCompressed(browser){
   try{
     const page=await context.newPage();
     const external=[],errors=[];
+    page.on('console',m=>{
+      if (m.text().startsWith('Spotlight Video sample')) console.log(engine,m.text().slice(0,220));
+    });
     page.on('request',r=>{if(/^https?:/.test(r.url())) external.push(r.url());});
     page.on('pageerror',e=>errors.push(e.message));
     await context.route(/^https?:/,route=>route.abort());
@@ -436,6 +439,11 @@ async function checkCompressed(browser){
     });
     await page.goto(local('index.self-extract.html'),{timeout:60000});
     await page.locator('#demoButton').waitFor({timeout:40000});
+    const binary=await page.evaluate(()=>{
+      const bytes=StandaloneAssets.bytes('demodecoder','main');
+      return {length:bytes.length,valid:typeof WebAssembly==='object' && WebAssembly.validate(bytes)};
+    });
+    assert.deepEqual(binary,{length:124198,valid:true},engine+' embedded sample decoder');
     await openDemo(page);
     // A normal first open and a second one with a transient decoder
     // failure must both work. Falling back to a device video can report
@@ -445,10 +453,10 @@ async function checkCompressed(browser){
     await page.evaluate(()=>{
       const assets=window.StandaloneAssets;
       window.decoderStarts=0;
-      window.StandaloneAssets=Object.freeze({...assets,async importModule(id,key) {
+      window.StandaloneAssets=Object.freeze({...assets,bytes(id,key) {
         if(id==='demodecoder' && ++window.decoderStarts===1)
           throw new DOMException('Transient decoder startup failure','NotSupportedError');
-        return assets.importModule(id,key);
+        return assets.bytes(id,key);
       }});
     });
     await openDemo(page);

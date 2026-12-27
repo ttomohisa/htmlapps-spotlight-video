@@ -67,6 +67,8 @@ Compatible AAC packets are selected by centre time, rebased per kept interval an
 
 ## Distribution and trust
 
+The tinyh264 npm release wraps its WebAssembly binary in a JavaScript data URL. The builder extracts the binary and checks its SHA-256 against `extractInlineWasmSha256` after verifying the original tarball. The sample decoder is stored uncompressed and instantiated directly from the embedded bytes. It requires no additional module import or decompression during editor startup. The memory and function bindings in `createDemoDecoder` are specific to tinyh264 0.0.7. Check the imports, export symbols and frame comparisons before accepting a new binary.
+
 If DecompressionStream is absent or rejects gzip, use the uncompressed embedded fflate module. The self-extracting bootstrap includes its own copy to open the application. If Web Crypto is unavailable, a scoped js-sha256 module calculates the same sampled file identifier so edits can be reopened across environments.
 
 The builder verifies npm tarballs against `dependencies.lock.json`, local assets against `vendor/assets.json` and license texts against `src/app-info.json`. It emits the readable HTML, an identical root copy and a gzip self-extractor. The extractor stores the Base64 payload in an inert HTML element to avoid parsing a multi-megabyte script in WebKit. Both variants carry the canonical favicon, build information, source link and licenses. The build rejects an HTML above 25 MiB. The app uses a CSP with `connect-src 'none'`, inline scripts and local blobs for workers and media, plus WebAssembly compilation. See [privacy and safety](../SECURITY.md) and [verification](VALIDATION.md).

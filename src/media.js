@@ -85,7 +85,8 @@ async function openDemoPreview(media,size,signal) {
       abortIf(signal);
       if (initial) return {reader,preview,initial};
     } catch (error) {
-      if (attempt && !signal.aborted) console.warn('Spotlight Video sample decoder unavailable',error?.name);
+      if (attempt && !signal.aborted) console.warn('Spotlight Video sample decoder unavailable',
+        reader ? 'first frame' : 'setup',error?.name,error?.message);
     }
     reader?.dispose();
     abortIf(signal);

@@ -78,6 +78,30 @@ function demoParameterSets(description) {
   }
   return new Uint8Array(prefix);
 }
+// tinyh264 0.0.7 ships an Emscripten binary inside its JS loader. The
+// build checks the binary digest before embedding it. The short symbols
+// are that exact version's exports. It only needs heap growth and memcpy.
+// Instantiate from bytes so no second JS module or blob URL is needed.
+async function createDemoDecoder() {
+  const module=await WebAssembly.compile(StandaloneAssets.bytes('demodecoder','main'));
+  const imports={a:{
+    a(requested) {
+      const size=requested>>>0;
+      const pages=Math.ceil((size-memory.buffer.byteLength)/65536);
+      try {
+        if (pages>0) memory.grow(pages);
+        return 1;
+      } catch { return 0; }
+    },
+    b(dest,src,length) {
+      new Uint8Array(memory.buffer).copyWithin(dest,src,src+length);
+    }
+  }};
+  const {c:memory,d:initialize,e:init,f:malloc,g:free,h:decode,i:shutdown,j:allocate,k:release}=
+    new WebAssembly.Instance(module,imports).exports;
+  initialize();
+  return {memory,init,malloc,free,decode,shutdown,allocate,release};
+}
 // Some mobile video decoders report success but supply black pixels to
 // drawImage(), including on seeks. The built-in, silent clip uses a single
 // CPU path for playback, thumbnails, tracking and export. Only the sample
@@ -113,16 +137,10 @@ async function demoReader(media,signal) {
   }
   if (units.length!==frames.length) throw Error('decodeFailed');
 
-  // Supply the inlined WASM bytes explicitly. Emscripten's default
-  // fetch(data:...) is disallowed by the app's connect-src 'none' policy.
-  const source=await StandaloneAssets.textAsync('demodecoder','main');
-  const binary=source.match(/data:application\/octet-stream;base64,([A-Za-z0-9+/=]+)/);
-  if (!binary) throw Error('decodeFailed');
-  const {default:create}=await StandaloneAssets.importModule('demodecoder','main');
-  const api=await create({wasmBinary:Uint8Array.from(atob(binary[1]),c=>c.charCodeAt(0))});
+  const api=await createDemoDecoder();
   abortIf(signal);
-  const context=api._h264bsdAlloc(), input=api._malloc(capacity), result=api._malloc(12);
-  if (!context || !input || !result || api._h264bsdInit(context,0)!==0) throw Error('decodeFailed');
+  const context=api.allocate(), input=api.malloc(capacity), result=api.malloc(12);
+  if (!context || !input || !result || api.init(context,0)!==0) throw Error('decodeFailed');
   const image=new ImageData(w,h);
   const surface=newCanvas(w,h);
   const pixels=surface.getContext('2d',{alpha:false,willReadFrequently:true});
@@ -138,13 +156,15 @@ async function demoReader(media,signal) {
         if (current>=index || current<start) current=start-1;
         while (current<index) {
           const {data}=units[current+1];
-          api.HEAPU8.set(data,input);
-          if (api._h264bsdDecode(context,input,data.length,result,result+4,result+8)!==1)
+          new Uint8Array(api.memory.buffer,input,data.length).set(data);
+          if (api.decode(context,input,data.length,result,result+4,result+8)!==1)
             throw Error('decodeFailed');
           current++;
         }
-        const offset=result>>>2;
-        demoPixels(image,api.HEAPU8,api.HEAPU32[offset],api.HEAPU32[offset+1],api.HEAPU32[offset+2]);
+        // Decoding may grow memory and invalidate earlier views.
+        const buffer=api.memory.buffer;
+        const [base,stride,rows]=new Uint32Array(buffer,result,3);
+        demoPixels(image,new Uint8Array(buffer),base,stride,rows);
       }
       const dest=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
       // The preview and export use the real dimensions. Only the timeline
@@ -158,10 +178,10 @@ async function demoReader(media,signal) {
     dispose() {
       if (closed) return;
       closed=true;
-      api._h264bsdShutdown(context);
-      api._h264bsdFree(context);
-      api._free(input);
-      api._free(result);
+      api.shutdown(context);
+      api.release(context);
+      api.free(input);
+      api.free(result);
       units.length=0;
       canvasSize(surface,1,1);
     }

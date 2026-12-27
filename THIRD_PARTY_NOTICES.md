@@ -20,8 +20,9 @@ Copyright (C) 2009 The Android Open Source Project.
 https://github.com/udevbe/tinyh264
 https://github.com/oneam/h264bsd
 https://registry.npmjs.org/tinyh264/-/tinyh264-0.0.7.tgz
-The unchanged es/TinyH264.js module contains the WebAssembly decoder
-used only for the included dance clip. See licenses/apache-2.0.txt.
+The build extracts the unmodified WebAssembly decoder from es/TinyH264.js.
+Spotlight Video supplies its own memory and decoder bindings for the
+included dance clip. See licenses/apache-2.0.txt.
 
 ## h264-mp4-encoder 2.0.0
 

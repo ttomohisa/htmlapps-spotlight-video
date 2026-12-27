@@ -33,8 +33,9 @@
         {
           "key": "main",
           "path": "es/TinyH264.js",
-          "mime": "text/javascript",
-          "compression": "gzip"
+          "extractInlineWasmSha256": "bfa03bdad85221513cde143b51207a82e45420901184394e67bb66e2f95285bd",
+          "mime": "application/wasm",
+          "compression": "none"
         }
       ]
     },
