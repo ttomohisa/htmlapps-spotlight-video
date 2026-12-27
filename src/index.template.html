@@ -75,7 +75,9 @@
       width: 38px;
       height: 38px;
       flex: 0 0 auto;
-      border-radius: 25%;
+      border-radius: 11px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
     }
     .brand-mark img { width: 100%; height: 100%; display: block; }
     .brand-name {
@@ -378,7 +380,7 @@
     @media (max-width: 520px) {
       :root { --header-height: 58px; }
       .header-inner { padding-block: 8px; }
-      .brand-mark { width: 34px; height: 34px; }
+      .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
       .brand-name { font-size: 15px; }
       .header-inner { gap: 8px; }
       .brand { gap: 8px; }
@@ -574,8 +576,10 @@
       </div>
       <button id="demoButton" class="demo">
         <span class="demo-art">
-          <img id="poster" alt="">
-          <span class="poster-focus"></span>
+          <span class="demo-source">
+            <img id="poster" alt="">
+            <span class="poster-focus"></span>
+          </span>
           <canvas id="demoOutput" width="360" height="640" aria-hidden="true"></canvas>
         </span>
         <span class="demo-copy">
@@ -639,7 +643,11 @@
               <span id="cursor"></span>
               <input id="seek" type="range" min="0" max="1" step="1" value="0" data-i18n-aria-label="seek">
             </div>
-            <div class="range-line"><span id="rangeLabel"></span><span id="reviewLegend" hidden><i></i><span data-i18n="needsReview"></span></span></div>
+            <div class="range-line">
+              <span id="rangeLabel"></span>
+              <span id="demoCue" hidden aria-hidden="true" data-i18n="demoCue"></span>
+              <span id="reviewLegend" hidden><i></i><span data-i18n="needsReview"></span></span>
+            </div>
           </div>
           <div class="edit-tools">
             <button class="tool" id="keyframe"><svg><use href="#i-marker"/></svg><span data-i18n="anchor"></span></button>
@@ -828,6 +836,7 @@
     <div class="dialog-body">
       <!-- APP:HELP:BEGIN -->
       <h3 data-i18n="helpBasicsTitle">基本操作</h3>
+      <p data-i18n="helpPurpose"></p>
       <ol>
         <li data-i18n="helpStep1"></li>
         <li data-i18n="helpStep2"></li>

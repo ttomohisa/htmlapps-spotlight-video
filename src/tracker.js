@@ -208,24 +208,79 @@ function visionWorker(local) {
     }
     return patch;
   }
-  function matchPatch(f, patch, pred, lost) {
+  // Quantize R-G and B-G. A change in illumination across all three
+  // channels leaves these differences intact.
+  function colourBin(data,i) {
+    return ((data[i]-data[i+1]+256)>>5)+16*((data[i+2]-data[i+1]+256)>>5);
+  }
+  // Histogram backprojection. Only colours concentrated near the tap
+  // and uncommon elsewhere help separate the subject from the stage.
+  function subjectColours(f,pos,size) {
+    const bins=new Float32Array(256), all=new Uint32Array(256);
+    const r=round(size*.47),x0=round(pos.x*f.w),y0=round(pos.y*f.h);
+    let area=0,total=0,mean=0,peak=0;
+    for (let y=max(0,y0-r);y<min(f.h,y0+r);y++) for (let x=max(0,x0-r);x<min(f.w,x0+r);x++) {
+      bins[colourBin(f.data,(y*f.w+x)*4)]++;
+      area++;
+    }
+    for (let y=1;y<f.h;y+=3) for (let x=1;x<f.w;x+=3) {
+      all[colourBin(f.data,(y*f.w+x)*4)]++;
+      total++;
+    }
+    for (let i=0;i<bins.length;i++) {
+      const p=bins[i]/area;
+      bins[i]=p>.003 ? sqrt(p)*max(0,1-8*all[i]/(p*total)) : 0;
+      peak=max(peak,bins[i]);
+      mean+=p*bins[i];
+    }
+    if (!peak || mean<peak*.1) return null;
+    // A small shift in the light can move a costume across a bin
+    // boundary. Give neighbouring colours partial credit only if
+    // they too are rare in the background.
+    const values=bins.slice();
+    for (let i=0;i<bins.length;i++) {
+      if (all[i]>=total*.012) continue;
+      const near=max(i%16 ? values[i-1] : 0,i%16<15 ? values[i+1] : 0,
+        values[i-16] || 0,values[i+16] || 0);
+      bins[i]=max(bins[i],near*.62);
+    }
+    return {bins,mean,step:max(1,round(r/4))};
+  }
+  function colourSupport(f,{bins,mean,step},x,y) {
+    // Compare a 9 by 9 sample with the original density. This still
+    // recognises a costume when a turn changes its texture or outline.
+    let sum=0;
+    for (let v=y-4*step;v<=y+4*step;v+=step) for (let u=x-4*step;u<=x+4*step;u+=step) {
+      if (u>=0 && v>=0 && u<f.w && v<f.h) sum+=bins[colourBin(f.data,(v*f.w+u)*4)];
+    }
+    return sum/(81*mean);
+  }
+  function matchPatch(f, patch, pred, lost, colours) {
     const x0 = clamp(round(pred.x*f.w),0,f.w-1), y0 = clamp(round(pred.y*f.h),0,f.h-1);
     const unit = min(f.w,f.h), step = max(1,round(unit/96));
-    const radius = round(unit * (lost ? .26 : .122));
+    const radius = round(unit * (lost ? .26 : colours ? .17 : .122));
+    const motionCost = (lost ? 7 : colours ? 30 : 61)/unit;
+    const scale = (colours ? .5 : 1)*5/patch.length;
     let best = Infinity, bx = x0, by = y0, loss = Infinity;
     function test(x,y) {
-      let d = 0, limit = best * patch.length/5;
+      const travel=min(14,hypot(x-x0,y-y0)*motionCost);
+      const penalty=colours ? 44*max(0,1-colourSupport(f,colours,x,y)/.65) : 0;
+      const limit=(best-penalty-travel)/scale;
+      if (limit<=0) return;
+      let d=0;
       for (let i = 0; i < patch.length; i += 5) {
         const u = x+patch[i], v = y+patch[i+1];
         if (u < 0 || u >= f.w || v < 0 || v >= f.h) d += 70;
         else {
           const k = (v*f.w+u)*4;
-          d += min(112,(abs(f.data[k]-patch[i+2])+abs(f.data[k+1]-patch[i+3])+abs(f.data[k+2]-patch[i+4]))/3);
+          const r=f.data[k]-patch[i+2], g=f.data[k+1]-patch[i+3], b=f.data[k+2]-patch[i+4];
+          const light=colours ? (r+g+b)*.2 : 0;
+          d += min(colours ? 80 : 112,(abs(r-light)+abs(g-light)+abs(b-light))/3);
         }
         if (d > limit) return;
       }
-      const error = d*5/patch.length;
-      const cost = error + min(14, hypot(x-x0,y-y0)/unit * (lost ? 7 : 61));
+      const error = d*scale+penalty;
+      const cost = error+travel;
       if (cost < best) { bx = x; by = y; best = cost; loss = error; }
     }
     const region = (x,y,r,s) => {
@@ -234,10 +289,10 @@ function visionWorker(local) {
     };
     test(x0,y0);
     region(x0,y0,radius,step);
-    if (lost || loss > 29) region(0,0,max(f.w,f.h),max(2,round(unit/55)));
+    if (lost || loss > (colours ? 34 : 29)) region(0,0,max(f.w,f.h),max(2,round(unit/55)));
     region(bx,by,step*2,1);
     const distance = hypot((bx-x0)/f.w,(by-y0)/f.h);
-    return { x: bx/f.w, y: by/f.h, c: clamp(1-loss/64 - min(.25,distance*.68)), loss };
+    return { x: bx/f.w, y: by/f.h, c: clamp(1-loss/(colours ? 80 : 64) - min(.25,distance*.68)), loss };
   }
   function tinyGray(f) {
     const s = min(1,176/max(f.w,f.h)), w = round(f.w*s), h = round(f.h*s);
@@ -285,8 +340,22 @@ function visionWorker(local) {
       if (!features.has(anchor.t)) features.set(anchor.t,await embedding(f,b.face));
       signature = features.get(anchor.t);
     }
-    const patch = bitmapPatch(f,anchor,size,!b);
-    track = { ...anchor, vx:0, vy:0, lost:0, patch, recent:patch, size,
+    // A face tap should stay on the face even when a performer turns.
+    // If there is a full person box and distinctive clothing below the
+    // tap, match that patch and project its movement back to the tap.
+    let patchPoint=anchor, patchOffset=0, colours=null;
+    if (b && !b.faceOnly && b.h*f.h>size*1.5 &&
+        anchor.y<b.y-.1*b.h && abs(anchor.x-b.x)<.4*b.w) {
+      const torso={x:anchor.x,y:b.y};
+      colours=subjectColours(f,torso,size);
+      if (colours) {
+        patchPoint=torso;
+        patchOffset=(torso.y-anchor.y)/b.h;
+      }
+    }
+    const patch = bitmapPatch(f,patchPoint,size,!b);
+    track = { ...anchor, vx:0, vy:0, lost:0, patch, recent:patch, patchOffset,
+      colours:colours || subjectColours(f,anchor,size), size,
       w:b?.w || size/f.w, h:b?.h || size/f.h,
       profile:b && appearance(f,b), signature, checkedAt:anchor.t,
       offsetX:b ? (anchor.x-b.x)/b.w : 0, offsetY:b ? (anchor.y-b.y)/b.h : 0,
@@ -297,8 +366,11 @@ function visionWorker(local) {
     const tr = track, dt = min(.4,abs(f.t-tr.t));
     const pred = {x:clamp(tr.x+tr.vx*dt), y:clamp(tr.y+tr.vy*dt)};
     if (afterCut) tr.lost = 5;
-    let found = matchPatch(f,tr.patch,pred,tr.lost > 0);
-    if (found.c < .75 && !tr.lost && tr.recent !== tr.patch) {
+    let detected=false;
+    const shift=tr.patchOffset*tr.h;
+    let found = matchPatch(f,tr.patch,{x:pred.x,y:pred.y+shift},tr.lost > 0,tr.colours);
+    found.y=clamp(found.y-shift);
+    if (!tr.colours && found.c < .75 && !tr.lost && tr.recent !== tr.patch) {
       const alt = matchPatch(f,tr.recent,pred,false);
       if (alt.c > found.c + .14 && found.c > .21) found = {...alt,c:alt.c-.1};
     }
@@ -339,22 +411,30 @@ function visionWorker(local) {
       }
       const hit = scored[0];
       const strongFace = hit.identity >= .38;
-      if (strongFace || (hit.score > .48 && hit.likeness > .28 && (hit.dist < 1.05 || hit.likeness > .65))) {
+      if (strongFace || (hit.score > .48 && hit.likeness > .45 && (hit.dist < 1.05 || hit.likeness > .65))) {
         const agrees = hypot((found.x-hit.x)/tr.w,(found.y-hit.y)/tr.h) < .35;
-        if (agrees || found.c < .62 || strongFace || tr.lost || hit.score > .68) {
+        // When two detections are similarly plausible, a distant body
+        // needs support from the patch or face. Avoid switching people
+        // during a brief overlap. Allow reacquisition after a cut or loss.
+        const uncertainJump = ambiguous && hit.dist > 1.1 && !afterCut && tr.lost < 2;
+        if (agrees || strongFace || (!uncertainJump && (found.c < .62 || tr.lost || hit.score > .68))) {
           const r = agrees && found.c > .62 ? .53 : 1;
           let c = max(hit.score, agrees ? found.c : .0);
           if (!strongFace && (ambiguous || hit.dist > 1.1 || tr.lost > 1)) c = min(c,.53);
+          detected=true;
           found = { x:mix(found.x,hit.x,r),y:mix(found.y,hit.y,r),c:clamp(c), matched:strongFace };
           tr.w = mix(tr.w,hit.b.w,.55); tr.h = mix(tr.h,hit.b.h,.55);
         }
       }
     }
-    const confident = found.c >= (tr.profile ? .49 : .58);
+    // Only a detection in this frame can support a weak patch match.
+    const confident = found.c >= (detected ? .49 : tr.colours ? .60 : .58);
     if (!confident) found.c=min(found.c,.45);
-    let x = confident ? found.x : tr.lost < 3 ? pred.x : tr.x;
-    let y = confident ? found.y : tr.lost < 3 ? pred.y : tr.y;
-    if (afterCut || tr.lost > 1) {
+    const x = confident ? found.x : tr.lost < 3 ? pred.x : tr.x;
+    const y = confident ? found.y : tr.lost < 3 ? pred.y : tr.y;
+    // A position correction after a crossing should not become the
+    // predicted velocity for the next frame.
+    if (afterCut || tr.lost > 1 || (confident && hypot(x-pred.x,y-pred.y)>.075)) {
       tr.vx=0; tr.vy=0;
       found.c = min(found.c, .52);
     } else if (dt > .0001) {
@@ -364,7 +444,7 @@ function visionWorker(local) {
     if (confident) {
       tr.lost=0;
       tr.lastGood=f.t;
-      if (found.c > .75) tr.recent = bitmapPatch(f,found,tr.size,!tr.profile);
+      if (!tr.colours && found.c > .75) tr.recent = bitmapPatch(f,found,tr.size,!tr.profile);
     } else {
       tr.lost++;
       tr.vx*=.82;tr.vy*=.82;

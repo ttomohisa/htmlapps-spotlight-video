@@ -24,6 +24,69 @@ async function setFrame(page,index) {
   await wait(page);
   assert.equal(await page.locator('#seek').inputValue(),String(index));
 }
+async function checkStage(page) {
+  const input=path.join(root,'assets','stage-dance.mp4');
+  const [video,extra]=info(input);
+  assert.ok(!extra && video.codec_name==='h264' && video.profile.includes('Baseline'));
+  assert.deepEqual([video.pix_fmt,video.color_space,video.has_b_frames,Number(video.nb_frames)],
+    ['yuv420p','bt709',0,240]);
+  await page.addInitScript(require('./black-video.cjs'));
+  await page.goto(pathToFileURL(path.join(root,'dist','index.html')).href);
+  await page.context().setOffline(true);
+  await page.locator('#demoButton').click();
+  await wait(page);
+  // Compare source pictures with an independent decoder, including
+  // backwards IDR seeks and the time in the Android black-screen report.
+  const cols=64,rows=36;
+  const readRGB=(file,filter)=>execFileSync('ffmpeg',['-nostdin','-v','error','-i',file,
+    '-vf',filter+',scale=64:36:flags=area','-pix_fmt','rgb24','-f','rawvideo','-'],{maxBuffer:4*1024*1024});
+  const rgb=readRGB(input,'null');
+  assert.equal(rgb.length,240*cols*rows*3);
+  let worst=0;
+  for (const index of [0,1,68,239,67,125,126,12,68,9,201,0]) {
+    await setFrame(page,index);
+    const actual=await page.locator('#sourceCanvas').evaluate((canvas,{cols,rows})=>{
+      const image=document.createElement('canvas');
+      image.width=cols;image.height=rows;
+      const ctx=image.getContext('2d');
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(canvas,0,0,cols,rows);
+      return [...ctx.getImageData(0,0,cols,rows).data].filter((_,i)=>i%4!==3);
+    },{cols,rows});
+    const error=actual.reduce((sum,value,i)=>sum+Math.abs(value-rgb[index*actual.length+i]),0)/actual.length;
+    worst=Math.max(worst,error);
+    assert.ok(error<8,'sample RGB differs from FFmpeg at frame '+index+' by '+error);
+  }
+  console.log('Stage MP4 vs FFmpeg after forward and backward seeks, max mean RGB error',worst.toFixed(2));
+  // Independently decode the saved file too. The top 405 rows of a
+  // portrait 720p duo are the full stage, with small crop guide marks.
+  await setFrame(page,68);
+  await page.locator('#keyframe').tap();
+  await page.locator('[data-mobile-page-target=exporting]').tap();
+  await page.locator('#quality').selectOption('720');
+  await page.locator('#trial').tap();
+  await wait(page);
+  const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#downloadResult').tap()]);
+  const out=await file.path();
+  const track=inspect(fs.readFileSync(out));
+  assert.deepEqual([track.width,track.height,track.frames,track.audio],[720,1280,90,false]);
+  const overview=readRGB(out,'crop=720:404:0:0');
+  const detail=readRGB(out,'crop=720:872:0:408');
+  const stride=cols*rows*3;
+  assert.equal(overview.length,90*stride);
+  assert.equal(detail.length,90*stride);
+  let worstExport=0;
+  for(let i=0;i<90;i++) {
+    const error=overview.subarray(i*stride,(i+1)*stride)
+      .reduce((sum,v,j)=>sum+Math.abs(v-rgb[i*stride+j]),0)/stride;
+    assert.ok(error<12,'saved overview differs from input at frame '+i+' by '+error);
+    worstExport=Math.max(error,worstExport);
+    const values=detail.subarray(i*stride,(i+1)*stride);
+    assert.ok(values.some(v=>v>160) && values.some(v=>v<90),'missing detail at frame '+i);
+  }
+  assert.equal(await page.evaluate(()=>window.badDraws),0);
+  console.log('90 trial frames with black video surfaces, max mean overview error',worstExport.toFixed(2));
+}
 async function exercise(page,video,rotated,out,compatibility) {
   const external=[],errors=[];
   page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url());});
@@ -71,7 +134,7 @@ async function exercise(page,video,rotated,out,compatibility) {
   if (!rotated) {
     // A cancel in a later batch member must keep the first verified file.
     await page.waitForFunction(()=>document.querySelector('#busy').textContent.includes('2 / 2')
-      || !document.querySelector('#busy').open,null,{timeout:90000});
+      || !document.querySelector('#busy').open,null,{timeout:compatibility ? 240000 : 90000});
     await click('#stop');
   }
   await wait(page);
@@ -95,12 +158,14 @@ async function exercise(page,video,rotated,out,compatibility) {
   try {
     const sample=path.join(tmp,'sample.mp4'),portrait=path.join(tmp,'portrait.mov');
     // A generated test tone makes the audio boundaries independently testable.
-    run('-i',path.join(root,'assets','kitty-live.mp4'),'-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=8',
+    run('-i',path.join(root,'assets','stage-dance.mp4'),'-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=8',
       '-vf',"select='if(lt(t,2),not(mod(n,3)),1)'",'-fps_mode','vfr','-c:v','libx264','-preset','veryfast',
       '-pix_fmt','yuv420p','-c:a','aac',sample);
     run('-display_rotation:v:0','-90','-i',sample,'-c','copy',portrait);
     assert.equal(Math.abs(info(portrait)[0].side_data_list.find(item=>item.rotation).rotation),90);
     browser=await chromium.launch();
+    const stage=await browser.newPage({viewport:{width:414,height:786},hasTouch:true});
+    try {await checkStage(stage);} finally {await stage.close();}
     for (const compatibility of [false,true]) for (const rotated of [false,true]) {
       const viewport=compatibility?{width:390,height:844}:{width:1360,height:900};
       const page=await browser.newPage({viewport,hasTouch:true,acceptDownloads:true});

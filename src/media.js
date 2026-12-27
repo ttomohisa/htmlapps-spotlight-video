@@ -15,6 +15,17 @@ function fitDimensions(w, h, limit) {
   const scale = Math.min(1, limit / Math.max(w,h));
   return { w: Math.max(1,Math.round(w*scale)), h: Math.max(1,Math.round(h*scale)) };
 }
+function filmstripTimes({duration,origin,reader},count) {
+  // The sample already has an index of independently decodable pictures.
+  // Pick one within each thumbnail's time span to avoid decoding dozens
+  // of unseen frames on a phone. Seeking still uses exact timestamps.
+  const span=duration/count;
+  return Array.from({length:count},(_,i)=>{
+    const target=(i+.45)*span;
+    const key=reader?.keyframes && nearest(reader.keyframes,target,asIs);
+    return origin+(key>=i*span && key<(i+1)*span ? key : target);
+  });
+}
 const giveTime = () => new Promise(resolve => setTimeout(resolve,0));
 async function sourceTag(file) {
   // Detect the wrong original without reading a multi-GB file into memory.
@@ -60,7 +71,7 @@ async function readStill(sink,stamp) {
   for await (const first of sink.canvases(stamp-EPS)) return first;
   return null;
 }
-async function openMedia(file, signal, progress) {
+async function openMedia(file, signal, progress, demo=false) {
   if (!file || file.size < 12) throw Error('badFile');
   const m = await library();
   const input = new m.Input({ formats:[m.MP4,m.QTFF,m.WEBM], source:new m.BlobSource(file,{maxCacheSize:16*1024*1024}) });
@@ -101,7 +112,20 @@ async function openMedia(file, signal, progress) {
     const identity = { w,h,size:file.size,tag,frames:frames.length };
     const media={ m,input,video,audio,origin,duration,file,w,h,identity,rotation,fps,frames,dispose };
     let preview,initial;
-    if (typeof VideoDecoder==='function' && typeof VideoFrame==='function') {
+    if (demo && typeof WebAssembly==='object') {
+      try {
+        reader=media.reader=await demoReader(media,signal);
+        preview=frameSink(media,small,signal);
+        initial=await readStill(preview,origin+frames[0]);
+      } catch {
+        // A viewer may expose WebAssembly but block compilation. Keep
+        // normal browser playback available in that case.
+        reader?.dispose();
+        reader=media.reader=null;
+        abortIf(signal);
+      }
+    }
+    if (!initial && typeof VideoDecoder==='function' && typeof VideoFrame==='function') {
       try {
         const config=await video.getDecoderConfig();
         if (config && (await VideoDecoder.isConfigSupported(config)).supported) {
@@ -111,7 +135,7 @@ async function openMedia(file, signal, progress) {
       } catch { /* Native playback may support more codecs than WebCodecs. */ }
     }
     abortIf(signal);
-    url=URL.createObjectURL(file);
+    if (!reader?.software) url=URL.createObjectURL(file);
     if (!initial) {
       reader=media.reader=nativeReader(url);
       preview=frameSink(media,small,signal);
@@ -122,7 +146,7 @@ async function openMedia(file, signal, progress) {
     abortIf(signal);
     player = document.createElement('video');
     player.preload=reader?'metadata':'auto';player.playsInline=true;player.muted=true;
-    player.src=url;
+    if (url) player.src=url;
     return {...media,plan,player,preview,initial:initial.canvas};
   } catch (error) {
     dispose();throw error;
@@ -150,6 +174,14 @@ async function supportsMP4(media,s) {
   const config=videoConfig(media,s);
   if (typeof VideoEncoder==='function' && typeof VideoFrame==='function' &&
       !media.unavailableEncoders?.has(JSON.stringify(config))) {
+    // Some WebKit builds stall subsequent local playback if the first
+    // codec query is for an encoder. Match the order used for picked files.
+    // The embedded sample does not depend on the result of this query.
+    if (media.reader?.software && typeof VideoDecoder==='function') {
+      media.decoderProbe ??= media.video.getDecoderConfig()
+        .then(c=>c && VideoDecoder.isConfigSupported(c)).catch(()=>{});
+      await media.decoderProbe;
+    }
     try { if (await media.m.canEncodeVideo('avc',config)) return 'webcodecs'; }
     catch { /* Probe the local encoder next. */ }
   }

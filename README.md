@@ -4,7 +4,7 @@ Turn a wide shot of a rehearsal, performance or game into an MP4 with a moving c
 
 [日本語](README.ja.md) · [Single HTML file](spotlight-video.html) · [Phone layout](assets/screenshot-mobile.png)
 
-![Spotlight Video tracking the cat in green with a vertical preview of the stage and a close-up](assets/screenshot-en.png)
+![Spotlight Video tracking the dancer in turquoise, with the full stage and a close-up in the portrait preview](assets/screenshot-en.png)
 
 ## Features
 
@@ -17,9 +17,9 @@ Turn a wide shot of a rehearsal, performance or game into an MP4 with a moving c
 
 ## How to use
 
-1. Download [spotlight-video.html](spotlight-video.html) and open it in a browser. Select **Try the sample** and tap the cat in green to experiment with an eight-second silent video. Select **Choose video** to use your footage.
+1. Download [spotlight-video.html](spotlight-video.html) and open it in a browser. Select **Try the sample** and tap the dancer in turquoise at the center of the first frame. Follow the crossing and turn in the [eight-second dance clip](assets/stage-dance.mp4). Select **Choose video** to use your footage.
 2. Trim the start and end if needed. Find a clear view, then tap the subject's face or clothing in **Original**. Try **Pattern only** for objects or costumes.
-3. Under **Subject**, visit amber **Review** intervals. Mark correct sections as checked. Tap or drag to adjust a position. Use **Add** for another subject.
+3. Under **Subject**, play any sections marked **Review**. Mark correct sections as checked. Tap or drag to adjust a position. Use **Add** for another subject.
 4. In **Framing**, choose the layout, aspect ratio and zoom. On phones, switch between **Original** and **Preview**. You can correct a position directly on the full view in Preview. Check the number of source pixels in the close-up.
 5. In **Export**, name the file, choose the quality and **Try first 3 seconds**. Select **Create MP4**, review the completed video and choose **Save MP4**. With **All separately**, save each completed video individually.
 
@@ -33,6 +33,8 @@ The browser stores language and settings and may keep a temporary edit in this t
 
 ## Browser support
 
+**Try the sample** reads a silent 3D performance with a decoder included in the HTML. Original, Preview and the timeline can show the dancers even if the device returns black video frames. The formats you can open from your own files depend on your device.
+
 Use a current desktop or phone browser. Start with an H.264 MP4 your device can play. The app opens MP4, MOV and WebM and writes H.264 MP4. Without WebCodecs it can read frames using the browser's video player and encode with the bundled WebAssembly module. If **Export** indicates compatibility mode, try a three-second 720p export first. Seek accuracy, processing time, codecs and audio support vary by device. See [tested environments](docs/VALIDATION.md).
 
 ## Limitations
@@ -44,6 +46,8 @@ Use a current desktop or phone browser. Start with an H.264 MP4 your device can 
 ## Offline use
 
 Both the readable and self-extracting HTML files include the libraries, models and sample. Each works on its own. Some phone file viewers block scripts. Open the HTML in a browser that supports local files. See [offline verification](VERIFY_OFFLINE.md).
+
+On Windows, run [start-local.bat](start-local.bat) from the repository to open the HTML in your default browser. Build first if you downloaded the source ZIP.
 
 ## Development
 

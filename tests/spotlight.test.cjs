@@ -10,6 +10,68 @@ const context=vm.createContext({APP_CONFIG:{slug:'spotlight-video'},readStorage:
 const expression=(code)=>vm.runInContext(code,context);
 expression(core+'\n'+read('project')+'\n'+read('tracker')+'\n'+read('export-worker'));
 function evaluate(code) {return JSON.parse(JSON.stringify(expression('(()=>{'+code+'})()')));}
+test('sample decoder prepares AVC configuration for independent keyframe reads',()=>{
+  const convert=vm.runInNewContext(read('compatibility')+'\ndemoParameterSets');
+  const config=Uint8Array.from([1,66,192,31,255,225,0,3,103,66,192,1,0,2,104,6]);
+  assert.deepEqual([...convert(config)],[0,0,0,1,103,66,192,0,0,0,1,104,6]);
+  for (const end of [0,5,7,10,11,14,15]) {
+    assert.throws(()=>convert(config.slice(0,end)),/decodeFailed/);
+  }
+});
+test('sample thumbnails prefer keyframes inside each cell without changing normal file times',()=>{
+  const select=(keys,count)=>evaluate(`return filmstripTimes({duration:8,origin:2,reader:${keys ? JSON.stringify({keyframes:keys}) : 'null'}},${count});`);
+  assert.deepEqual(select(null,4),[2.9,4.9,6.9,8.9]);
+  assert.deepEqual(select([0,1,4,7],4),[3,4.9,6,9]);
+  const keys=Array.from({length:16},(_,i)=>i*.5);
+  for (let count=5;count<=20;count++) {
+    const stamps=select(keys,count);
+    for (const [i,stamp] of stamps.entries()) {
+      assert.ok(stamp>=2+8*i/count && stamp<2+8*(i+1)/count);
+      if (count<=7) assert.ok(keys.includes(stamp-2));
+    }
+  }
+});
+test('sample decoder reads BT.709 planes at their coded stride and discards padding',()=>{
+  const paint=vm.runInNewContext(read('compatibility')+'\ndemoPixels');
+  const image={width:4,height:2,data:new Uint8ClampedArray(32)};
+  const base=4,stride=6,rows=4;
+  const buf=new Uint8Array(base+stride*rows*1.5);
+  // First pair is black and white. The next two pixels are red. Leave
+  // two unused Y columns and two unused rows in the coded picture.
+  for (const y of [0,1]) buf.set([16,235,63,63],base+y*stride);
+  buf.set([128,102],base+stride*rows);
+  buf.set([128,240],base+stride*rows*1.25);
+  paint(image,buf,base,stride,rows);
+  const line=[0,0,0,255,255,255,255,255,255,1,0,255,255,1,0,255];
+  assert.deepEqual([...image.data],[...line,...line]);
+  assert.throws(()=>paint(image,buf.subarray(0,-1),base,stride,rows),/decodeFailed/);
+  assert.throws(()=>paint(image,buf,0,stride,rows),/decodeFailed/);
+});
+test('pattern tracking follows a distinct colour through light changes and keeps neutral textures',async()=>{
+  const worker=expression('visionWorker(true)');
+  await worker.init({options:{auto:false}});
+  const w=240,h=136;
+  for (const neutral of [false,true]) {
+    for (let i=0;i<10;i++) {
+      const data=new Uint8ClampedArray(w*h*4);
+      const cx=48+i*10,cy=64;
+      const bg=neutral ? [80,80,80] : (i%2 ? [223,143,54] : [67,17,80]);
+      for (let k=0;k<data.length;k+=4) data.set(bg,k);
+      // The second, differently coloured object crosses behind the target.
+      for (const x of [180-i*11,cx]) {
+        for(let v=-13;v<=13;v++) for(let u=-9;u<=9;u++) {
+          const shade=((u+v)&4)*15+125;
+          const colour=neutral ? [shade,shade,shade] : [28,135+i*3,102+i*3];
+          data.set(x===cx ? colour : [170,50,66],4*((cy+v)*w+x+u));
+        }
+      }
+      const {point}=await worker.step({w,h,data,reset:i===0,t:i/10,
+        anchor:i===0?{t:0,x:cx/w,y:cy/h}:null});
+      assert.ok(Math.abs(point.x*w-cx)<4 && Math.abs(point.y*h-cy)<4,
+        'unexpected track position at '+i+' '+JSON.stringify(point));
+    }
+  }
+});
 const fixture=[
   'const media={file:{name:"A.mp4"},identity:{w:1920,h:1080,size:91,tag:"test",frames:7},duration:3,frames:[0,.01,.09,.2,.4,1.1,2]};',
   'const p=makeProject(media), s=p.subjects[0];',
@@ -41,6 +103,26 @@ test('bridge occlusion without smoothing jumps, and flag interpolated positions'
     'return [before[1],after[1],reviewRanges(s,0,3),sharedEngine().sample(s.anchors,.9,[1.1]).x];');
   assert.equal(actual[0].x,.5);assert.ok(actual[0].bridged);
   assert.equal(actual[1].x,0);assert.equal(actual[2].length,1);assert.equal(actual[3],.2);
+});
+test('a brief sequence of ambiguous person matches cannot pull the camera to another performer',()=>{
+  const result=evaluate(fixture+`
+    s.anchors=[];
+    s.path=[{t:0,x:.25,y:.5,c:.8},{t:.1,x:.65,y:.5,c:.52},
+      {t:.2,x:.64,y:.5,c:.4},{t:.3,x:.62,y:.5,c:.53},{t:.4,x:.35,y:.5,c:.8}];
+    const camera=buildCamera(p,s);
+    const sample=camera.pose(.2);
+    const reviews=reviewRanges(s,0,1);
+    const cut=buildCamera(p,{...s,cuts:[.15]}).pose(.2).point;
+    const long=buildCamera(p,{...s,path:s.path.map(v=>({...v,t:v.t*5}))}).pose(1).point;
+    return {sample,reviews,cut,long,original:s.path[2]};
+  `);
+  assert.ok(Math.abs(result.sample.point.x-.3)<1e-6);
+  assert.ok(Math.abs(result.sample.crop.x+result.sample.crop.w/2-.3)<.03);
+  assert.equal(result.sample.point.c,.4);
+  assert.equal(result.reviews.length,1);
+  assert.equal(result.original.x,.64);
+  assert.equal(result.cut.x,.64);
+  assert.equal(result.long.x,.64);
 });
 test('trimmed, overlapping and cut intervals produce a continuous output timeline',()=>{
   const actual=evaluate(fixture+

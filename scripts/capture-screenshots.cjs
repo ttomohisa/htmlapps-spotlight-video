@@ -16,8 +16,9 @@ const out=process.env.BK_SCREENSHOTS||path.join(root,'assets');
     await page.locator('#demoButton').click();
     await page.waitForFunction(()=>document.body.dataset.phase==='ready');
     const r=await page.locator('#sourceCanvas').boundingBox();
-    await page.mouse.click(r.x+r.width*.5,r.y+r.height*.60);
-    await page.waitForFunction(()=>document.body.dataset.phase==='ready'&&document.querySelectorAll('#reviewList .event').length>0);
+    await page.mouse.click(r.x+r.width*.5,r.y+r.height*.48);
+    await page.waitForFunction(()=>document.body.dataset.phase==='ready' &&
+      !document.querySelector('#saveProject').disabled && !document.querySelector('#busy').open);
     const tab=which=>page.locator('[data-mobile-page-target='+which+']').click();
     const capture=async name=>{
       await page.mouse.move(1,1);
@@ -26,11 +27,15 @@ const out=process.env.BK_SCREENSHOTS||path.join(root,'assets');
       await page.evaluate(()=>document.fonts.ready);
       await page.screenshot({path:path.join(out,name+'.png'),animations:'disabled'});
     };
-    const position=page.locator('#seek');
-    await position.focus();
-    await page.keyboard.press('Home');
-    for(let n=0;n<39;n++)await page.keyboard.press('ArrowRight');
-    await page.waitForFunction(()=>document.querySelector('#seek').getAttribute('aria-valuetext')==='00:01.30');
+    const seek=async frame=>{
+      await page.locator('#seek').evaluate((el,n)=>{
+        el.value=String(n);
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+      },frame);
+      await page.waitForFunction(n=>+document.querySelector('#seek').value===n &&
+        document.querySelector('#viewer').getAttribute('aria-busy')!=='true',frame);
+    };
+    await seek(34);
     await tab('framing');
     await capture('screenshot');
     await page.locator('#languageButton').click();
@@ -38,6 +43,7 @@ const out=process.env.BK_SCREENSHOTS||path.join(root,'assets');
     await page.locator('#languageButton').click();
     await page.setViewportSize({width:390,height:844});
     await tab('subjects');
+    await seek(126);
     await page.waitForFunction(()=>+document.querySelector('#strip').dataset.ready<=6);
     await capture('screenshot-mobile');
     console.log('Captured Spotlight Video from the offline build.');

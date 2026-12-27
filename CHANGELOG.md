@@ -4,6 +4,9 @@
 
 First release candidate for the Browser Kitty single-file video editor.
 
+- Use the Browser Kitty template's header palette, typography, margins and icon dimensions on both the landing page and the editor. Include a Windows launcher for the local HTML.
+- Follow a dancer through two crossings in the eight-second stage sample. Decode the included clip locally for stills, playback, tracking and export so black device video surfaces cannot blank the timeline and previews.
+- Give more weight to distinctive outfit colours in pattern tracking. Show the first tap hint beside the timeline on phones.
 - Let phones without WebCodecs open supported videos with the native player and export through a local H.264 encoder. Provide offline alternatives for gzip expansion and source matching.
 - Keep the language control in the header only, open Help directly at the instructions and use matching green-and-white video and subject icons in both builds.
 - Follow a performer from any frame with local person, face, appearance and motion analysis. Choose pattern-only tracking for other subjects.

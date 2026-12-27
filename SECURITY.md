@@ -13,6 +13,8 @@ Security fixes target the latest Spotlight Video on the default branch. Report s
 
 ## Trust boundary
 
+The embedded H.264 decoder reads only the bundled silent stage example. Its input comes from the checked asset behind **Try the sample**. Opening a file with the same name, picking a file with the same content or importing an edit cannot route user bytes through that decoder.
+
 The compatibility path plays the selected local Blob in a separate muted video element and reads frames using a canvas. The bundled software encoder and local gzip and SHA-256 libraries do not require a network connection. A browser lacking AI support can fall back to tracking patterns. This fallback never disables an active face mask.
 
 Use builds from the repository or verify the matching release checksums. A modified HTML file can execute arbitrary scripts. The application requires inline scripts and local blob workers, and WebAssembly compilation is explicitly allowed. Runtime code comes from the build and pinned assets. Editing data is parsed as JSON, mapped to known fields and ranges and rendered as text. Source-bound projects over 128 MiB are rejected. Use trusted inputs and a current browser. Media decoding and very large files can still exhaust resources.

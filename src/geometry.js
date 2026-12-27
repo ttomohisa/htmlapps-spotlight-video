@@ -3,6 +3,7 @@
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const EPS = 0.00001;
+const REVIEW_CONFIDENCE = .56;
 const byTime = (a, b) => a.t - b.t;
 const times = item => item.t;
 const asIs = item => item;
@@ -74,12 +75,13 @@ function keptSpans(subject, start, end, limit = Infinity) {
   return spans;
 }
 
-// Interpolate short occlusions on the camera path. Confidence stays low so
-// an interpolated stretch is still offered for review.
+// Only confident observations may anchor the ends of a short occlusion.
+// A plausible but uncertain detection might be a different person. Keep
+// the original confidence so the interpolated stretch stays in Review.
 function bridge(points, cuts) {
   let last = -1;
   for (let i = 0; i < points.length; i++) {
-    if (points[i].c < .49) continue;
+    if (points[i].c < REVIEW_CONFIDENCE) continue;
     const a = points[last], b = points[i];
     if (a && i > last + 1 && b.t - a.t <= 1.65 &&
         !(cuts[lowerBound(cuts, a.t + EPS, asIs)] <= b.t)) {
@@ -97,7 +99,7 @@ function bridge(points, cuts) {
 function reviewRanges(subject, start, end) {
   const list = [];
   for (const p of subject.path) {
-    if (p.t < start || p.t >= end || p.c >= .56 || gapAt(subject.gaps, p.t) || gapAt(subject.checked, p.t)) continue;
+    if (p.t < start || p.t >= end || p.c >= REVIEW_CONFIDENCE || gapAt(subject.gaps, p.t) || gapAt(subject.checked, p.t)) continue;
     const anchor = nearest(subject.anchors, p.t);
     if (anchor && Math.abs(anchor.t - p.t) < .115) continue;
     const last = list.at(-1);
@@ -260,7 +262,7 @@ function facesAt(frames, t) {
 function bystanders(camera, pose, t) {
   const all = facesAt(camera.project.faces, t);
   const p = pose.point;
-  if (pose.gap || p.c < .56 || !camera.subject.anchors.length) return all;
+  if (pose.gap || p.c < REVIEW_CONFIDENCE || !camera.subject.anchors.length) return all;
   // Only exempt a plausible face near the tracked performer. When unsure
   // mask everyone. Detection is never presented as a privacy guarantee.
   let keep, best = 1.04;

@@ -23,17 +23,17 @@
     },
     {
       "key": "demo",
-      "path": "assets/kitty-live.mp4",
+      "path": "assets/stage-dance.mp4",
       "mime": "video/mp4",
       "compression": "none",
-      "sha256": "7a0cec09795874ab24537df0a1461b161312e613a7ebd4c02d1ebcf965d7ecac"
+      "sha256": "32094b47306046a754a027219a0567d269c3ab853a7555967ec59cf635b3a2a1"
     },
     {
       "key": "poster",
-      "path": "assets/kitty-live.webp",
+      "path": "assets/stage-dance.webp",
       "mime": "image/webp",
       "compression": "none",
-      "sha256": "fe33927150bd038c44bf3ab86633df67e3ce3e9a3fced007bcaac77c4989484e"
+      "sha256": "07608063486cd1d10dc787becb8b2a8fcd7e876d89e7cb5c43160caa088f2ace"
     }
   ]
 }

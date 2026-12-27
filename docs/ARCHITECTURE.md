@@ -13,7 +13,7 @@
 | `src/engine.js` | One factory containing the geometry and media code, also serialized into the export worker |
 | `src/geometry.js` | Time-based camera, source-to-view transforms, stabilization, masks, overview and crop renderer |
 | `src/media.js` | Container reading, packet timestamps, playback stills, WebCodecs encoder, audio and MP4 verification |
-| `src/compatibility.js` | Native video seeks and the optional WebAssembly H.264 packet encoder |
+| `src/compatibility.js` | Native video seeks, the decoder for the included sample and the optional WebAssembly H.264 packet encoder |
 | `src/tracker.js` | Sampling, appearance matching, neural inference, confidence, camera motion and worker lifecycle |
 | `src/export-worker.js` | Offscreen rendering and encoding, progress thumbnails and window fallback |
 
@@ -33,6 +33,10 @@ All edits are seconds relative to the first video presentation time. Frame stepp
 
 The preview uses one decoded picture for both views. Seek requests are coalesced, and generation and serial checks reject late stills. Playback prefers native audio and video with a video frame callback and falls back to paced silent decoded canvases if needed. The strip uses a bounded set of centre crops. It is resampled after substantial size changes.
 
+Only the sample button can select the embedded H.264 decoder. Some mobile devices supply black pixels for video surfaces without reporting a decode error. The silent dance clip takes a separate path from input through export. Its MP4 contains baseline AVC in presentation order, four-byte NAL lengths and an AVC configuration record containing the sequence and picture parameter sets. The reader attaches these parameters at each keyframe, rewrites length prefixes to Annex B start codes, decodes from a nearby keyframe and converts limited-range BT.709 I420 to RGBA at the display dimensions. It shares one decoder between consumers and retains one converted frame. The clip and poster are hash-checked build inputs. A replacement clip must also pass the pixel and seek checks in `tests/media-roundtrip.browser.cjs`.
+
+For each thumbnail the sample reader prefers an independently decodable frame within that cell's time range. This reduces the work needed to populate the timeline on a phone. Sample playback uses elapsed time and can skip preview paints if the phone falls behind. Seeking, stepping, analysis and export still request specific source indices. On a platform that blocks WebAssembly, sample opening can still try browser playback. Querying decoder support before encoder support also allows some WebKit builds to open the resulting local MP4 and the next user video.
+
 If WebCodecs cannot decode the selected stream or read its first frame, try the local Blob with a separate, muted HTML video element. All consumers of that element share a seek queue so a thumbnail cannot move the playhead or capture an export frame. Select a point inside each indexed sample and wait for the browser to complete the seek. Native playback applies display rotation. Device seek precision varies and inter-frame decoding can make this path slower. Closing a file aborts pending reads and frees both players.
 
 ## Analysis
@@ -41,9 +45,11 @@ Sample displayed frames at approximately 10 Hz plus manual anchors and jumps. An
 
 Automatic mode uses NanoDet person candidates, patch motion, colour and pattern information. YuNet detects faces. SFace can compare a sufficiently large face with the selected subject during ambiguous matches. Pattern-only mode skips person and identity models. Face blur can request a separate detection pass. Descriptors are never returned to the controller. Stored detections are rectangles with times. A block-motion estimate separates rapid camera movement from the background pan.
 
+At each manual anchor the tracker compares the distribution of colour differences around the tap with a coarse sample of the whole frame. When a distinctive colour is present, the tracker keeps those samples and a sparse set of surrounding texture points. For a tap near the head inside a person box, it can follow a distinctive patch of clothing below the tap and restore the vertical offset using the current person height. This helps when a dancer turns away. A distant, ambiguous person detection needs support from a face or pattern match during a brief overlap. The ordinary RGB patch is retained for neutral colours and colours shared with the background.
+
 If person inference fails while masking is disabled, retry the selected range using the pattern tracker and report the change. Pattern and motion processing can run cooperatively on the page if a worker cannot start. Requests for face blurring require the detector. A failed analysis never turns off a selected mask.
 
-The camera bridges brief uncertain sections but preserves the original confidence for the review list. Manual anchors constrain the path. Retracking replaces only the interval between neighbouring anchors or trim limits. A scene jump breaks smoothing and interpolation. A symmetric window sets the response speed. Framing lock uses a safe zone to reduce camera motion. Stabilization both moves the crop and reserves an edge margin. Detection and tracking are fallible. Low-confidence or absent subjects do not receive a face exemption.
+The camera interpolates across uncertain observations when reliable positions are at most 1.65 seconds apart. Both endpoints must meet the same confidence threshold used by the review list. The raw path and review flags remain intact. Manual anchors constrain the path. Retracking replaces only the interval between neighbouring anchors or trim limits. A scene jump breaks smoothing and interpolation. A symmetric window sets the response speed. Framing lock uses a safe zone to reduce camera motion. Stabilization both moves the crop and reserves an edge margin. Detection and tracking are fallible. Low-confidence or absent subjects do not receive a face exemption.
 
 ## Rendering and output
 

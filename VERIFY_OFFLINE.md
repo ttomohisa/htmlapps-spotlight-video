@@ -3,7 +3,7 @@
 ## Local file
 
 1. Download either `spotlight-video.html` or `spotlight-video.self-extract.html`. For a release, verify the matching entry in `SHA256SUMS`. Put the HTML alone in a new directory. Disconnect the network and open the file in a browser. Allow a moment for the self-extractor.
-2. Open Help, check version and bundled licenses, then close it with Escape. Choose **Try the sample**, seek to a clear view and tap the cat in green. Confirm that the crop follows the selected cat and the uncertain intervals appear in amber.
+2. Open Help, check version and bundled licenses, then close it with Escape. Choose **Try the sample**. Check every thumbnail, play the dance, pause and seek to 00:02.26. Verify that Original and Preview both show the stage. Step backward and forward to confirm that the picture updates. Return to the start and tap the dancer in turquoise. Confirm that the crop follows the dancer through the crossing and any uncertain intervals appear in amber.
 3. Step one frame, adjust the position, undo, switch languages and change the framing. In Full + close-up, tap the preview's full panel. Verify that the close-up moves with it. Try turning the corner marks off.
 4. Select 720p and **Try first 3 seconds**. Devices without WebCodecs may show a compatibility note and take longer. Play the saved MP4 in an independent player. The example is intentionally silent. For sound, use a local video you can share with AAC and check the Keep audio setting.
 5. Save a project and close the video. Reopen the same source, load the saved JSON and check both the positions and output settings. A different source must be rejected without replacing edits.

@@ -21,6 +21,24 @@
       ]
     },
     {
+      "id": "demodecoder",
+      "package": "tinyh264",
+      "version": "0.0.7",
+      "license": "Apache-2.0",
+      "homepage": "https://github.com/udevbe/tinyh264",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "es/TinyH264.js",
+          "mime": "text/javascript",
+          "compression": "gzip"
+        }
+      ]
+    },
+    {
       "id": "ort",
       "package": "onnxruntime-web",
       "version": "1.22.0",

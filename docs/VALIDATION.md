@@ -21,17 +21,41 @@ python scripts/package-template-source.py --check
 node scripts/package-release.cjs
 ```
 
-Browser OS libraries and codecs must also be installed. Read the log lines for the actual media path exercised. A browser without the necessary H.264 implementation is expected to show guidance and disable unsupported work. That branch alone does not verify an encode.
+Browser OS libraries must also be installed. The built-in sample has its own decoder and must open even when the browser lacks H.264 support. The separate file-picker test allows a format warning only on hosts that cannot play the original file. Check the log for a completed encode and download.
 
 The entry point `tests/component-contracts.test.cjs` includes `tests/spotlight.test.cjs` in both workflows. The two browser entry points retain their filenames for CI and exercise Spotlight Video directly. Run `node scripts/capture-screenshots.cjs` to refresh the README images from the built example with Japanese fonts available. The screenshot process performs normal edits and leaves the app UI unchanged.
 
 For additional media coverage, install FFmpeg 7 with libx264 and FFprobe and run `node tests/media-roundtrip.browser.cjs`. This optional local test generates two temporary files from the original stage video and a test tone. It verifies variable-rate scrubbing, retention of a completed batch member after cancellation, portrait orientation, cuts, audio timing and the downloaded AVC files. It cleans up its own temporary directory.
+
+## Browser Kitty checks
+
+The review uses the [Browser Kitty Guide](https://github.com/ttomohisa/browser-kitty-apps/blob/b71886048da48dbdbe10b6188b4472317597669f/standards/BROWSER_KITTY_GUIDE.md) and the [shared app template](https://github.com/ttomohisa/htmlapps-template/blob/747ec88990a87a3f5078ad6874ca00a47622f651/src/index.template.html). The template supplies the header colours, dimensions and spacing. The guide defines the placement and behaviour of the controls.
+
+| Guide sections | Checks |
+| --- | --- |
+| 5, 6, 26 | Compare the computed header styles and positions with the template at widths 320, 390, 414, 520, 521, 680, 740, 820, 821 and 1360. Check the warm grey background, dark text, icon radius, heading size, EN/JA and Help order, 44 px targets and 820 px footer boundary. Check the brand and favicon against the same SVG in both variants. |
+| 7–10, 13–18, 36 | Open the sample without selecting a file. Seek on the timeline and tap a subject in Original. Check that a new source cannot silently replace an unsaved edit. Review uncertain points, undo and redo a correction, cancel processing and reopen a saved project. |
+| 20–23 | Check keyboard operation, focus return, Japanese and English, licence scrolling, version copying and the manual fallback. Inspect the model, example and library notices in Help. |
+| 3, 4, 24–28, 30, 38, 47 | Open the HTML offline, block post-load requests, check the CSP, embedded models, WebAssembly, screenshots, notices, version, source archive and byte-identical readable output. The Windows launcher opens an existing local build without a web server. |
+
+### Android black-screen regression
+
+1. In Chromium, emulate a Pixel 7 using a 414 × 786 viewport and a 2.2 device scale factor. Load one HTTPS document and go offline. `tests/black-video.cjs` makes every video element or VideoFrame drawn onto a canvas produce black pixels without throwing. This reproduces the reported symptom on the previous build. The exact failure on the physical phone remains unconfirmed.
+2. `tests/starter-behavior.browser.cjs` samples brightness and colour in the original, close-up and each timeline cell on load, during playback, at frame 68 (00:02.26), and after seeking away and back. Switch from Original to Preview during playback and pause. Compare both pictures with a fresh seek to the same frame. Check that both tracking modes follow the turquoise costume through both crossings. Test the native player separately by opening a local MP4 after exporting the sample.
+3. `tests/media-roundtrip.browser.cjs` compares 12 forward and backward sample reads to FFmpeg with the black video simulation active. It then decodes all 90 frames of the downloaded 720 × 1280 trial. Compare each overview to its input and check both light and dark areas in every close-up.
+
+### Tracking the dancers
+
+In the first frame, tap the turquoise, rose and amber costumes at normalized positions (0.50, 0.525), (0.215, 0.48) and (0.765, 0.49). At about 6.2 seconds the dancer in rose passes behind the dancer in turquoise. Confirm that the close-up stays on the left even when an unrelated costume on the right looks similar. A brief overlap should remain available for review. Use a manual position or a scene jump to override the camera.
+
+As a separate development check in mobile-sized Chromium, select each face at (0.506, 0.334), (0.213, 0.344) and (0.766, 0.339). For the three uncorrected tracks, the head centres projected by the 3D camera stayed inside the predicted close-up at all 240 frame times. This measures framing on this animation only. A dancer may still be partly hidden by another person.
 
 ## Local checks for 1.0.0
 
 The development environment used Linux, Node.js 24.22.3, PowerShell 7.4.19 and Playwright 1.58.2 with Chromium 145, Firefox 146 and WebKit 26.0. Browser tests use simulated viewports, mouse, keyboard and touch events. WebKit here is the Linux build.
 
 - Direct local file access for both HTML variants. Japanese and English layout and Help, manual and automatic clipboard paths, scrolling to the license text, matching icons, footer and focus restoration. Widths include 320, 390, 820, 821 and 1360 CSS pixels and 740 × 360 landscape.
+- Stage Dance uses 240 distinct rendered frames at 30 fps. The 3,072,978-byte embedded MP4 has one 960 × 540 constrained baseline AVC track with BT.709 colour, no B-frames and a keyframe every 0.5 seconds. Check the SHA-256 against `vendor/assets.json` when replacing it.
 - Check that Help opens directly at the instructions and that only the header switches language. A saved, unsupported language must open in Japanese by default.
 - At 390 × 844, remove VideoDecoder, VideoFrame, VideoEncoder, DecompressionStream, Web Crypto's digest service and Worker before loading. Exercise native frame reads, subject tracking, source hashing against Node's SHA-256 result, the offline H.264 encoder and the self-extracting bootstrap. An engine without native H.264 playback must show format guidance after selection. Chromium must complete the export.
 - In mobile-sized Chromium, make gzip, digest and decoder checks reject at runtime, and let the video encoder report support but refuse configuration. Start the self-extracting app and save three-frame MP4s twice at 720p and once at 1080p. Verify that each distinct configuration tries the platform encoder just once.
@@ -47,7 +71,8 @@ Local exploratory runs used the actual Chromium editor and separately inspected 
 
 | Input and edit | Observed output |
 | --- | --- |
-| Original 1920 × 1080 cat stage, automatic tracking, stacked overview with corner marks | 1080 × 1920, 240 frames in 8 s, silent |
+| Stage Dance, 3 tracked costumes, stacked layout, 1.30× zoom and corner marks, reloaded from the readable HTML into the self-extracting HTML with black video surfaces simulated | 3 separate 1080 × 1920 AVC files, each silent, 240 distinct frames at 30 fps over 8 s. The rose track has two additional position anchors at frames 48 and 183. The other two tracks use only the first tap. |
+| Earlier development fixture (1920 × 1080 animated cats), automatic tracking, stacked overview with corner marks | 1080 × 1920, 240 frames in 8 s, silent |
 | Synthetic 3840 × 2160 at 60 fps, high bitrate | 3840 × 2160, 60 frames in 1 s |
 | Variable rate with 200 frames over 8 s, AAC | 1440 × 2560, 200 frames, 8 s on both tracks |
 | Same variable-rate input, cancelled during the second subject | The completed first video remained downloadable with 200 frames and 8 s of AAC |
@@ -59,6 +84,8 @@ Local exploratory runs used the actual Chromium editor and separately inspected 
 | 18,000-frame H.264 and AAC file, seek to frame index 13,453 and trim | 30 frames, 1 s, 720 × 1280 with AAC |
 | Same 10-minute synthetic input, manual position, entire interval exported | 720 × 1280, 18,000 AVC frames, 601.580208 s on both video and AAC tracks, 377,312,094 bytes |
 | Six-second excerpt of [OpenVINO test footage](https://storage.openvinotoolkit.org/data/test_data/videos/face-demographics-walking.mp4), two people walking | 1280 × 720, 72 frames. A sampled frame showed a blurred bystander. Some frames had no face detection. |
+
+For Stage Dance, a local comparison decoded the three downloads in FFmpeg and checked every presentation time against the source. It scaled each output to 270 × 480 and compared the top 152 rows to the full source and the lower 328 rows to the crop calculated from the saved project. Across 720 output frames the largest frame-mean absolute RGB differences were 6.26 for the overview and 5.13 for the close-up on a scale from 0 to 255. These checks cover blank pictures and incorrect crops. They cannot establish identity in an occlusion.
 
 With the variable-rate fixture, the mouse and touch timeline checks reached presentation indices 10, 80 and 178 at 12.7%, 50.2% and 91% of the timeline in all three engines. The midpoint is important because a frame-number slider would seek to index 100.
 

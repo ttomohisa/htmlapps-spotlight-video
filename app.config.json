@@ -4,8 +4,8 @@
   "nameJa": "Spotlight Video",
   "slug": "spotlight-video",
   "version": "1.0.0",
-  "description": "Select a subject to make a close-up or combine it with the full view.",
-  "descriptionJa": "主役を選んで、アップだけの動画や全景と並べた動画を作れます。",
+  "description": "Track a subject and show a close-up alongside the full view.",
+  "descriptionJa": "主役を追尾し、全景とアップを並べます。",
   "defaultLanguage": "ja",
   "repository": {
     "name": "htmlapps-spotlight-video",

@@ -58,6 +58,133 @@ function nativeReader(url) {
     }
   };
 }
+// Convert the bundled AVC configuration record's sequence and picture
+// parameter sets to Annex B. Each keyframe must work after a random seek.
+function demoParameterSets(description) {
+  const bytes=new Uint8Array(description);
+  if (bytes[0]!==1 || (bytes[4]&3)!==3) throw Error('decodeFailed');
+  const prefix=[];
+  let i=5;
+  for (const mask of [31,255]) {
+    const count=bytes[i++]&mask;
+    if (!count) throw Error('decodeFailed');
+    for (let j=0;j<count;j++) {
+      const n=bytes[i]*256+bytes[i+1];
+      i+=2;
+      if (!n || i+n>bytes.length) throw Error('decodeFailed');
+      prefix.push(0,0,0,1,...bytes.subarray(i,i+n));
+      i+=n;
+    }
+  }
+  return new Uint8Array(prefix);
+}
+// Some mobile video decoders report success but supply black pixels to
+// drawImage(), including on seeks. The built-in, silent clip uses a single
+// CPU path for playback, thumbnails, tracking and export. Only the sample
+// button may select this reader. Never feed it a user file or project data.
+async function demoReader(media,signal) {
+  const {m,video,frames,w,h}=media;
+  const config=await video.getDecoderConfig();
+  const prefix=demoParameterSets(config?.description);
+  const units=[],keyframes=[];
+  let key=-1,capacity=0;
+  for await (const packet of new m.EncodedPacketSink(video).packets()) {
+    abortIf(signal);
+    // The sample uses baseline AVC with no B-frames. Convert each MP4
+    // length to a start code and prepend the parameters only at IDRs.
+    const offset=packet.type==='key' ? prefix.length : 0;
+    const data=new Uint8Array(offset+packet.data.length), view=new DataView(data.buffer);
+    if (offset) data.set(prefix);
+    data.set(packet.data,offset);
+    for (let i=offset;i<data.length;) {
+      if (i+4>=data.length) throw Error('decodeFailed');
+      const length=view.getUint32(i);
+      if (!length || i+4+length>data.length) throw Error('decodeFailed');
+      view.setUint32(i,1);
+      i+=4+length;
+    }
+    if (packet.type==='key') {
+      key=units.length;
+      keyframes.push(frames[key]);
+    }
+    if (key<0 || Math.abs(packet.timestamp-media.origin-frames[units.length])>EPS) throw Error('decodeFailed');
+    units.push({key,data});
+    capacity=Math.max(capacity,data.length);
+  }
+  if (units.length!==frames.length) throw Error('decodeFailed');
+
+  // Supply the inlined WASM bytes explicitly. Emscripten's default
+  // fetch(data:...) is disallowed by the app's connect-src 'none' policy.
+  const source=await StandaloneAssets.textAsync('demodecoder','main');
+  const binary=source.match(/data:application\/octet-stream;base64,([A-Za-z0-9+/=]+)/);
+  if (!binary) throw Error('decodeFailed');
+  const {default:create}=await StandaloneAssets.importModule('demodecoder','main');
+  const api=await create({wasmBinary:Uint8Array.from(atob(binary[1]),c=>c.charCodeAt(0))});
+  abortIf(signal);
+  const context=api._h264bsdAlloc(), input=api._malloc(capacity), result=api._malloc(12);
+  if (!context || !input || !result || api._h264bsdInit(context,0)!==0) throw Error('decodeFailed');
+  const image=new ImageData(w,h);
+  const surface=newCanvas(w,h);
+  const pixels=surface.getContext('2d',{alpha:false,willReadFrequently:true});
+  let current=-1,closed=false;
+  return {
+    software:true,keyframes,
+    read(canvas,time,signal,index) {
+      if (closed || signal?.aborted) throw new DOMException('Cancelled','AbortError');
+      if (current!==index) {
+        // Sequential reads reuse the last reference frame. A random
+        // seek starts at the preceding IDR, without caching raw frames.
+        const start=units[index].key;
+        if (current>=index || current<start) current=start-1;
+        while (current<index) {
+          const {data}=units[current+1];
+          api.HEAPU8.set(data,input);
+          if (api._h264bsdDecode(context,input,data.length,result,result+4,result+8)!==1)
+            throw Error('decodeFailed');
+          current++;
+        }
+        const offset=result>>>2;
+        demoPixels(image,api.HEAPU8,api.HEAPU32[offset],api.HEAPU32[offset+1],api.HEAPU32[offset+2]);
+      }
+      const dest=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+      // The preview and export use the real dimensions. Only the timeline
+      // and analysis canvases need an intermediate surface for scaling.
+      if (canvas.width===w && canvas.height===h) dest.putImageData(image,0,0);
+      else {
+        pixels.putImageData(image,0,0);
+        dest.drawImage(surface,0,0,canvas.width,canvas.height);
+      }
+    },
+    dispose() {
+      if (closed) return;
+      closed=true;
+      api._h264bsdShutdown(context);
+      api._h264bsdFree(context);
+      api._free(input);
+      api._free(result);
+      units.length=0;
+      canvasSize(surface,1,1);
+    }
+  };
+}
+function demoPixels({width,height,data},bytes,base,stride,rows) {
+  // Limited-range BT.709 I420. The coded height can include bottom
+  // padding to a macroblock boundary. Only paint the display rectangle.
+  const u=base+stride*rows,v=u+stride*rows/4;
+  if (!base || stride<width || rows<height || v+stride*rows/4>bytes.length) throw Error('decodeFailed');
+  let dest=0;
+  for (let y=0;y<height;y++) {
+    const luma=base+y*stride, chroma=(y>>1)*(stride>>1);
+    for (let x=0;x<width;x++) {
+      const k=chroma+(x>>1),cb=bytes[u+k]-128,cr=bytes[v+k]-128;
+      const light=298*(bytes[luma+x]-16)+128;
+      data[dest++]=(light+459*cr)>>8;
+      data[dest++]=(light-55*cb-136*cr)>>8;
+      data[dest++]=(light+541*cb)>>8;
+      data[dest++]=255;
+    }
+  }
+}
 function frameSink(media,size,signal,poolSize=2) {
   const {w,h}=size;
   if (!media.reader) return new media.m.CanvasSink(media.video,{width:w,height:h,fit:'fill',poolSize});
@@ -65,7 +192,7 @@ function frameSink(media,size,signal,poolSize=2) {
   const canvas=newCanvas(w,h);
   async function at(index) {
     const start=frames[index],end=frames[index+1] ?? media.duration;
-    await reader.read(canvas,origin+start+(end-start)*.35,signal);
+    await reader.read(canvas,origin+start+(end-start)*.35,signal,index);
     return {canvas,timestamp:origin+start,duration:end-start};
   }
   return {

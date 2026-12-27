@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url');
 const inspect=require('./mp4-inspect.cjs');
 const engine=process.env.BK_BROWSER||'chromium';
 const local=name=>pathToFileURL(path.resolve(__dirname,'../dist/'+name)).href;
-const fixture=path.resolve(__dirname,'../assets/kitty-live.mp4');
+const fixture=path.resolve(__dirname,'../assets/stage-dance.mp4');
 const tab=key=>'[data-mobile-page-target='+key+']';
 const option=(key,val)=>'[data-segments='+key+'] [data-value="'+val+'"]';
 async function settled(page) {
@@ -49,16 +49,68 @@ async function getProject(page) {
 }
 async function openDemo(page) {
   await page.locator('#demoButton').click();
-  await settled(page);
-  if(await page.locator('#warning').isVisible()) {
-    const message=await page.locator('#warningText').innerText();
-    assert.match(message,/形式|ブラウザ|codec|unavailable/);
-    console.log(engine+' reports unsupported platform codec. Verified guidance for the built-in video.');
-    return false;
-  }
+  await healthy(page);
   assert.equal(await page.locator('#seek').getAttribute('max'),'239');
   assert.ok(await page.locator('#saveProject').isDisabled());
+  await page.waitForFunction(()=>Number(document.querySelector('#strip').dataset.ready)>0);
+  await checkPictures(page);
+}
+// The bundled clip must work even on systems without H.264. User-chosen
+// videos still use the system decoder, including files with the same name.
+async function openFixture(page) {
+  await page.locator('#videoInput').setInputFiles(fixture);
+  await settled(page);
+  if(await page.locator('#warning').isVisible()) {
+    assert.notEqual(engine,'chromium','Chromium must also read the file through the system decoder');
+    assert.match(await page.locator('#warningText').innerText(),/形式|ブラウザ|codec|unavailable/);
+    const playable=await page.evaluate(async()=>{
+      const video=document.createElement('video');
+      video.muted=true;video.playsInline=true;
+      video.src=StandaloneAssets.blobUrl('spotlight','demo');
+      try { await video.play();return true; } catch {return false;} finally {video.pause();}
+    });
+    assert.equal(playable,false,'a playable user file must open');
+    await page.locator('#clearWarning').click();
+    console.log(engine+' verified guidance for unsupported H.264 uploads');
+    return false;
+  }
+  assert.equal(await page.locator('#fileName').textContent(),path.basename(fixture));
   return true;
+}
+async function checkPictures(page) {
+  // Read a small grid in each picture, including each filmstrip cell.
+  // A nonempty canvas or a moving timestamp alone can hide black frames.
+  const stats=await page.evaluate(()=>{
+    const sample=(id,part=0,count=1)=>{
+      const canvas=document.getElementById(id);
+      const small=document.createElement('canvas');
+      small.width=32;small.height=18;
+      const ctx=small.getContext('2d');
+      const width=canvas.width/count;
+      ctx.drawImage(canvas,part*width,0,width,canvas.height,0,0,32,18);
+      const data=ctx.getImageData(0,0,32,18).data;
+      let lit=0,colour=0;
+      for(let i=0;i<data.length;i+=4){
+        if(data[i]+data[i+1]+data[i+2]>120) lit++;
+        if(Math.abs(data[i]-data[i+2])>35) colour++;
+      }
+      return [lit,colour];
+    };
+    const n=Number(document.getElementById('strip').dataset.ready);
+    return [sample('sourceCanvas'),sample('resultCanvas'),...Array.from({length:n},(_,i)=>sample('strip',i,n))];
+  });
+  assert.ok(stats.length>=7 && stats.every(([lit,colour])=>lit>90 && colour>25),
+    'expected visible stage, close-up and filmstrip pictures '+JSON.stringify(stats));
+}
+function checkDance(path) {
+  // Measured torso positions of the dancer in turquoise, in frame order.
+  // Both leftward crossings, the turn and the return must be present.
+  assert.ok(path.length>=75);
+  for (const [frame,x] of [[33,.23],[69,.52],[126,.54],[195,.28],[239,.58]]) {
+    const point=path.find(p=>Math.abs(p.t-frame/30)<.04);
+    assert.ok(point && Math.abs(point.x-x)<.075 && Math.abs(point.y-.48)<.13,
+      'lost the selected dancer at frame '+frame+' '+JSON.stringify(point));
+  }
 }
 async function checkFile(page) {
   await page.goto(local('index.html'),{timeout:60000});
@@ -69,7 +121,7 @@ async function checkFile(page) {
   await page.locator('#videoInput').setInputFiles({name:'wrong.mov',mimeType:'video/quicktime',buffer:Buffer.from('not a valid media sample')});
   await page.locator('#warning').waitFor();
   assert.equal(await page.locator('#videoInput').inputValue(),'');
-  if(!await openDemo(page)) return;
+  await openDemo(page);
   if(engine!=='webkit') await page.context().setOffline(true);
   console.log(engine+' opened an 8-second MP4 directly from the readable file');
   await page.locator('#next').click();
@@ -85,22 +137,38 @@ async function checkFile(page) {
   // local ONNX models, in a worker with the network disabled.
   if(engine!=='chromium') await page.locator('#tracking').selectOption('patch');
   await page.locator('#trackSettings summary').click();
-  await subject(page,.504,.555);
+  await subject(page,.50,.48);
   await healthy(page);
-  assert.ok((await page.locator('#reviewList .event').count())>=1);
   const baseline=await getProject(page);
   const sub=baseline.object.subjects[0];
-  assert.ok(sub.path.length>=75 && sub.anchors.length===1);
-  assert.ok(Math.abs(sub.path.find(p=>Math.abs(p.t-4)<.04).x-.262)<.09,'must follow the selected performer through the crossing');
-  assert.ok(sub.path.at(-1).x>.44,'subject returns to the centre');
+  assert.equal(sub.anchors.length,1);
+  checkDance(sub.path);
   assert.doesNotMatch(baseline.file.data.toString(),/embedding|landmarks|data:video|signature|base64/);
-  await page.locator('#reviewList .event .tool').first().click();
-  await page.waitForFunction(()=>+document.querySelector('#seek').value>30);
-  await page.locator('#reviewList .event .tool:last-child').first().click();
-  await page.locator('#undo').click();assert.ok(await page.locator('#redo').isEnabled());
+  const reviews=page.locator('#reviewList .event');
+  // A successful track can have no uncertain intervals. In this case
+  // import one low-confidence point to exercise the same review controls.
+  if (!await reviews.count()) {
+    assert.ok(await page.locator('#review').isHidden());
+    sub.path.find(p=>Math.abs(p.t-4)<.04).c=.2;
+    await page.locator('#projectInput').setInputFiles({name:'review.spotlight.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(baseline.object))});
+    await page.locator('#appConfirmOk').click();
+    await reviews.first().waitFor();
+  }
+  const n=await reviews.count();
+  const start=Number(await reviews.first().getAttribute('data-a'));
+  await reviews.first().locator('.tool').first().click();
+  await page.waitForFunction(a=>+document.querySelector('#seek').value>=a*30 &&
+    document.querySelector('#viewer').getAttribute('aria-busy')!=='true',start);
+  await reviews.first().locator('.tool').last().click();
+  assert.equal(await reviews.count(),n-1);
+  await page.locator('#undo').click();
+  assert.equal(await reviews.count(),n);
+  assert.ok(await page.locator('#redo').isEnabled());
   await page.locator('#redo').click();
+  assert.equal(await reviews.count(),n-1);
   await seek(page,90);
-  await subject(page,.31,.55);
+  await subject(page,.51,.46);
   assert.ok(await page.locator('#track').isVisible());
   await page.locator('#track').click();
   await page.locator('#stop').click();
@@ -202,7 +270,7 @@ async function checkFile(page) {
   assert.ok(await page.locator('#editor').isVisible());
   await page.locator('#closeVideo').click();await page.locator('#appConfirmOk').click();
   assert.ok(await page.locator('#editor').isHidden());
-  await page.locator('#videoInput').setInputFiles(fixture);await healthy(page);
+  if(!await openFixture(page)) await openDemo(page);
   assert.equal(await page.locator('#subjectList .subject').count(),1);
   assert.ok(await page.locator('#results').isHidden());
   await page.locator('#projectInput').setInputFiles({name:saved.file.name,mimeType:'application/json',buffer:saved.file.data});
@@ -218,6 +286,94 @@ async function checkFile(page) {
     assert.equal(await page.locator('#subjectList .subject').count(),2);
   }
   console.log(engine+' verified corrections, cancellation, history, batch, source change and project import');
+}
+// Recreate a mobile decoder that supplies black pixels without throwing.
+// The playhead can still advance and the video can report a valid size.
+async function checkBlackVideo(browser) {
+  if (engine!=='chromium') return;
+  const url='https://spotlight.example.test/';
+  const context=await browser.newContext({...require('playwright').devices['Pixel 7'],
+    viewport:{width:414,height:786},deviceScaleFactor:2.2,locale:'ja-JP',acceptDownloads:true});
+  try {
+    const page=await context.newPage();
+    const errors=[],calls=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,200));});
+    await context.route(/^https?:/,route=>{
+      calls.push(route.request().url());
+      return calls.length===1 && calls[0]===url ?
+        route.fulfill({path:path.join(__dirname,'../dist/index.html'),contentType:'text/html; charset=utf-8'}) : route.abort();
+    });
+    await page.addInitScript(require('./black-video.cjs'));
+    await page.goto(url,{timeout:60000});
+    await context.setOffline(true);
+    await openDemo(page);
+    const picture=id=>page.locator(id).evaluate(c=>c.toDataURL('image/jpeg',.35).slice(-5000));
+    const source=()=>picture('#sourceCanvas');
+    const initial=await source();
+    const playLabel=await page.locator('#play').getAttribute('aria-label');
+    await page.locator('#play').tap();
+    await page.waitForFunction(()=>Number(document.querySelector('#seek').value)>=7);
+    await checkPictures(page);
+    // Mobile playback can skip painting the hidden view. Switch while
+    // playing and check that both views update to the exact paused frame.
+    await page.locator('button[data-view=result]').tap();
+    const flipped=Number(await page.locator('#seek').inputValue());
+    await page.waitForFunction(n=>+document.querySelector('#seek').value>=Math.min(239,n+2),flipped);
+    const paused=await page.evaluate(label=>{
+      const play=document.querySelector('#play');
+      if(play.getAttribute('aria-label')!==label) play.click();
+      return Number(document.querySelector('#seek').value);
+    },playLabel);
+    await healthy(page);
+    const views=()=>Promise.all([source(),picture('#resultCanvas')]);
+    const atPause=await views();
+    await seek(page,0);
+    await seek(page,paused);
+    assert.deepEqual(await views(),atPause,'both views must match a fresh seek to the paused frame');
+    await page.locator('button[data-view=source]').tap();
+    await seek(page,68);
+    assert.equal(await page.locator('#atTime').textContent(),'00:02.26');
+    await checkPictures(page);
+    const stopped=await source();
+    assert.notEqual(stopped,initial,'seek must paint a different frame');
+    await seek(page,144);
+    await seek(page,68);
+    assert.equal(await source(),stopped,'reverse seek must recover the same frame');
+    await page.locator('button[data-view=result]').tap();
+    assert.ok(await page.locator('#resultCanvas').isVisible());
+    await checkPictures(page);
+    // In the second crossing the dancer in rose passes behind turquoise.
+    // A similarly lit dancer stays on the other side of the stage.
+    await page.locator('button[data-view=source]').tap();
+    await seek(page,0);
+    const canvas=page.locator('#sourceCanvas');
+    const box=await canvas.boundingBox();
+    await canvas.tap({position:{x:box.width*.215,y:box.height*.48}});
+    await healthy(page);
+    const {object}=await getProject(page);
+    const crossing=object.subjects[0].path.filter(p=>p.t>=6.1 && p.t<=6.5);
+    assert.ok(crossing.length>=4 && crossing.every(p=>p.x>.18 && p.x<.50),
+      'tracker switched to a distant dancer during the overlap');
+    await seek(page,186);
+    await checkPictures(page);
+    // A face tap on the third dancer should follow the turn even when
+    // the face itself is hidden. Keep the vertical offset from the outfit.
+    await page.locator('#addSubject').tap();
+    await seek(page,0);
+    await canvas.tap({position:{x:box.width*.766,y:box.height*.339}});
+    await healthy(page);
+    const amber=(await getProject(page)).object.subjects[1];
+    for (const [frame,x] of [[33,.59],[126,.81],[156,.81],[195,.61],[239,.85]]) {
+      const point=amber.path.find(p=>Math.abs(p.t-frame/30)<.04);
+      assert.ok(point && Math.abs(point.x-x)<.09 && point.y<.47,
+        'face selection lost the third dancer at frame '+frame);
+    }
+    assert.equal(await page.evaluate(()=>window.badDraws),0,'sample must not depend on device video surfaces');
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(calls,[url]);
+    console.log('Android Chrome emulation verified sample pictures and strip at 00:02.26 with black device video surfaces');
+  } finally {await context.close();}
 }
 async function checkHosted(browser) {
   // Simulate an HTTPS subdirectory without deploying anywhere. There is
@@ -280,38 +436,38 @@ async function checkCompressed(browser){
     });
     await page.goto(local('index.self-extract.html'),{timeout:60000});
     await page.locator('#demoButton').waitFor({timeout:40000});
-    if(await openDemo(page)){
-      const rail=page.locator('#rail');
-      await rail.scrollIntoViewIfNeeded();
-      const r=await rail.boundingBox();
-      await page.touchscreen.tap(r.x+r.width*.51,r.y+r.height/2);
-      await page.waitForFunction(()=>Math.abs(+document.querySelector('#seek').value-122)<3);
-      await page.mouse.click(r.x+r.width*.26,r.y+r.height/2);
-      await page.waitForFunction(()=>Math.abs(+document.querySelector('#seek').value-62)<3);
-      await seek(page,0);
-      await page.locator('#sourceCanvas').focus();
-      await page.keyboard.press('ArrowLeft');
-      await page.locator('#keyframe').tap();
-      assert.ok(await page.locator('#saveProject').isEnabled(),'manual position after a rapid scrub');
-      await page.locator(tab('framing')).tap();
-      const overview=page.locator('#pickOverview');
-      for (const [ratio,x,y] of [['9:16',.72,.59],['16:9',.24,.61]]) {
-        await page.locator(option('ratio',ratio)).tap();
-        assert.ok(await page.locator('#resultCanvas').isVisible());
-        const [w,h]=await page.locator('#resultCanvas').evaluate(c=>[c.width,c.height]);
-        const [a,b]=ratio.split(':').map(Number);
-        assert.ok(Math.abs(w/h-a/b)<.02);
-        await overview.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
-        const r=await overview.boundingBox();
-        assert.ok(Math.abs(r.width/r.height-16/9)<.04,'letterbox must not accept subject taps');
-        await overview.tap({position:{x:r.width*x,y:r.height*y}});
-        const corrected=(await getProject(page)).object.subjects[0].anchors[0];
-        assert.ok(Math.abs(corrected.x-x)<.03 && Math.abs(corrected.y-y)<.03,
-          'mobile overview to original coordinates '+ratio+' '+JSON.stringify(corrected));
-      }
-      await page.locator('#languageButton').tap();
-      assert.ok(await page.locator('#saveProject').isEnabled());
+    await openDemo(page);
+    const rail=page.locator('#rail');
+    await rail.scrollIntoViewIfNeeded();
+    const r=await rail.boundingBox();
+    await page.touchscreen.tap(r.x+r.width*.51,r.y+r.height/2);
+    await page.waitForFunction(()=>Math.abs(+document.querySelector('#seek').value-122)<3);
+    await page.mouse.click(r.x+r.width*.26,r.y+r.height/2);
+    await page.waitForFunction(()=>Math.abs(+document.querySelector('#seek').value-62)<3);
+    await seek(page,0);
+    await page.locator('#sourceCanvas').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.locator('#keyframe').tap();
+    assert.ok(await page.locator('#saveProject').isEnabled(),'manual position after a rapid scrub');
+    assert.ok(await page.locator('#demoCue').isHidden());
+    await page.locator(tab('framing')).tap();
+    const overview=page.locator('#pickOverview');
+    for (const [ratio,x,y] of [['9:16',.72,.59],['16:9',.24,.61]]) {
+      await page.locator(option('ratio',ratio)).tap();
+      assert.ok(await page.locator('#resultCanvas').isVisible());
+      const [w,h]=await page.locator('#resultCanvas').evaluate(c=>[c.width,c.height]);
+      const [a,b]=ratio.split(':').map(Number);
+      assert.ok(Math.abs(w/h-a/b)<.02);
+      await overview.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+      const r=await overview.boundingBox();
+      assert.ok(Math.abs(r.width/r.height-16/9)<.04,'letterbox must not accept subject taps');
+      await overview.tap({position:{x:r.width*x,y:r.height*y}});
+      const corrected=(await getProject(page)).object.subjects[0].anchors[0];
+      assert.ok(Math.abs(corrected.x-x)<.03 && Math.abs(corrected.y-y)<.03,
+        'mobile overview to original coordinates '+ratio+' '+JSON.stringify(corrected));
     }
+    await page.locator('#languageButton').tap();
+    assert.ok(await page.locator('#saveProject').isEnabled());
     assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
     console.log(engine+' verified the self-extractor with touch and denied storage');
   } finally {await context.close();}
@@ -338,59 +494,51 @@ async function checkCompatibility(browser) {
     assert.equal(await page.locator('html').getAttribute('lang'),'ja');
     assert.equal(await page.locator('body').getAttribute('data-phase'),'empty');
     assert.ok(await page.locator('#warning').isHidden());
-    const opened=await openDemo(page);
-    if (!opened) {
-      // Windows WebKit ships without H.264. Only accept an error if the
-      // platform cannot play this MP4 even in an ordinary video element.
-      const canPlay=await page.evaluate(async()=>{
-        const v=document.createElement('video');
-        v.muted=true;v.playsInline=true;
-        v.src=StandaloneAssets.blobUrl('spotlight','demo');
-        try { await v.play();return true; } catch {return false;} finally { v.pause(); }
-      });
-      assert.equal(canPlay,false,'a playable native video must open');
-      assert.notEqual(engine,'chromium','Chromium must exercise the compatibility workflow');
-    } else {
-      const img=()=>page.locator('#sourceCanvas').evaluate(c=>c.toDataURL('image/jpeg',.2).slice(-4096));
-      const first=await img();
-      await seek(page,132);
-      assert.notEqual(await img(),first);
-      await seek(page,0);
-      assert.equal(await page.locator('#tracking').inputValue(),'auto');
-      const canvas=page.locator('#sourceCanvas');
-      await canvas.scrollIntoViewIfNeeded();
-      const r=await canvas.boundingBox();
-      await canvas.tap({position:{x:r.width*.5,y:r.height*.60}});
-      await healthy(page);
-      const saved=await getProject(page);
-      assert.equal(saved.object.settings.tracking,'patch','fall back when the AI worker cannot start');
-      const data=await fs.readFile(fixture);
-      const hash=require('node:crypto').createHash('sha256');
-      const length=Math.min(data.length,65536);
-      for(const ratio of [0,.25,.5,.75,1]) {
-        const at=Math.floor((data.length-length)*ratio);
-        hash.update(data.subarray(at,at+length));
-      }
-      assert.equal(saved.object.source.tag,hash.digest('hex'));
-      const path=saved.object.subjects[0].path;
-      assert.ok(path.length>=75);
-      assert.ok(Math.abs(path.find(p=>Math.abs(p.t-4.4)<.05).x-.267)<.09);
-      await page.locator(tab('exporting')).tap();
-      await page.locator('#quality').selectOption('720');
-      await page.locator('#compatNote').waitFor();
-      await page.locator('#trial').tap();
-      await healthy(page);
-      const file=await download(page,page.locator('#downloadResult'));
-      const track=inspect(file.data);
-      assert.deepEqual([track.codec,track.width,track.height,track.frames,track.audio],['avc1',720,1280,90,false]);
-      assert.ok(Math.abs(track.duration-3)<.001);
-      await page.locator('#closeResult').tap();
-      await page.locator(tab('framing')).tap();
-      await page.locator('#mask').tap();
-      await page.locator('#warning').waitFor();
-      assert.match(await page.locator('#warningText').textContent(),/ぼかし/);
-      assert.ok(!await page.locator('#mask').isChecked(),'do not claim a mask has been applied');
-      console.log(engine+' verified native frame reads, tracking and software MP4 export without WebCodecs');
+    await openDemo(page);
+    const img=()=>page.locator('#sourceCanvas').evaluate(c=>c.toDataURL('image/jpeg',.2).slice(-4096));
+    const first=await img();
+    await seek(page,132);
+    assert.notEqual(await img(),first);
+    await seek(page,0);
+    assert.equal(await page.locator('#tracking').inputValue(),'auto');
+    const canvas=page.locator('#sourceCanvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const r=await canvas.boundingBox();
+    await canvas.tap({position:{x:r.width*.5,y:r.height*.48}});
+    await healthy(page);
+    const saved=await getProject(page);
+    assert.equal(saved.object.settings.tracking,'patch','fall back when the AI worker cannot start');
+    const data=await fs.readFile(fixture);
+    const hash=require('node:crypto').createHash('sha256');
+    const length=Math.min(data.length,65536);
+    for(const ratio of [0,.25,.5,.75,1]) {
+      const at=Math.floor((data.length-length)*ratio);
+      hash.update(data.subarray(at,at+length));
+    }
+    assert.equal(saved.object.source.tag,hash.digest('hex'));
+    checkDance(saved.object.subjects[0].path);
+    await page.locator(tab('exporting')).tap();
+    await page.locator('#quality').selectOption('720');
+    await page.locator('#compatNote').waitFor();
+    await page.locator('#trial').tap();
+    await healthy(page);
+    const file=await download(page,page.locator('#downloadResult'));
+    const track=inspect(file.data);
+    assert.deepEqual([track.codec,track.width,track.height,track.frames,track.audio],['avc1',720,1280,90,false]);
+    assert.ok(Math.abs(track.duration-3)<.001);
+    await page.locator('#closeResult').tap();
+    await page.locator(tab('framing')).tap();
+    await page.locator('#mask').tap();
+    await page.locator('#warning').waitFor();
+    assert.match(await page.locator('#warningText').textContent(),/ぼかし/);
+    assert.ok(!await page.locator('#mask').isChecked(),'do not claim a mask has been applied');
+    console.log(engine+' verified sample tracking and software MP4 export without WebCodecs');
+    await page.locator('#closeVideo').tap();
+    await page.locator('#appConfirmOk').tap();
+    if(await openFixture(page)){
+      const original=await img();
+      await seek(page,68);
+      assert.notEqual(await img(),original,'native reader must seek a user video without WebCodecs');
     }
     await page.goto(local('index.self-extract.html'),{timeout:60000});
     await page.locator('#demoButton').waitFor({timeout:40000});
@@ -421,7 +569,7 @@ async function checkRestrictedViewer(browser) {
     });
     await page.goto(local('index.self-extract.html'),{timeout:60000});
     await page.locator('#demoButton').waitFor({timeout:40000});
-    assert.ok(await openDemo(page));
+    await openDemo(page);
     await page.locator('#keyframe').tap();
     await page.locator('.trim-details summary').tap();
     await seek(page,2);await page.locator('#trimEnd').tap();
@@ -456,6 +604,7 @@ async function checkRestrictedViewer(browser) {
       await checkFile(page);
       assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
     }finally{await context.close();}
+    await checkBlackVideo(browser);
     await checkCompressed(browser);
     await checkHosted(browser);
     await checkCompatibility(browser);

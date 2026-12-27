@@ -8,6 +8,8 @@ const license=fs.readFileSync(path.resolve(__dirname,'../LICENSE'),'utf8').trim(
 const repositoryUrl='https://github.com/'+config.repository.owner+'/'+config.repository.name;
 
 async function checkShell(page){
+  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#f5f5f2');
+  assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).getPropertyValue('--accent').trim().toLowerCase()),'#16624f');
   assert.equal(await page.locator('header #versionBadge, header .version-badge, #guaranteesTitle').count(),0);
   assert.equal(await page.locator('footer #footerVersion').textContent(),'v'+config.version);
   assert.match(await page.locator('footer').textContent(),/MIT License/);
@@ -23,6 +25,7 @@ async function checkHelp(page,language){
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden');
   assert.equal(await help.locator('select, [data-bk-action=language]').count(),0);
   assert.equal(await help.locator('.dialog-body > :first-child').getAttribute('data-i18n'),'helpBasicsTitle');
+  assert.match(await help.locator('[data-i18n=helpPurpose]').innerText(),language==='ja'?/全景と主役のアップ/:/full scene alongside a close-up/);
   assert.ok(await help.locator('[data-i18n="helpPrivacyBody"]').isVisible());
   assert.equal(await page.locator('main [data-i18n="buildInfo"]').count(),0);
   const about=help.locator('.dialog-body > details.help-build-info:last-child');
@@ -90,19 +93,64 @@ async function inBounds(page,selectors){
   },selectors);
   assert.deepEqual(issues,[]);
 }
+// Check the rendered shell, including app overrides loaded after the
+// Browser Kitty template. Checking custom properties alone misses a white
+// background or a second font rule applied directly to the header.
+async function checkHeader(page) {
+  const header=await page.evaluate(()=>{
+    const style=sel=>getComputedStyle(document.querySelector(sel));
+    const box=sel=>document.querySelector(sel).getBoundingClientRect();
+    const swatch=document.createElement('span');
+    swatch.style.backgroundColor='color-mix(in srgb, #f5f5f2 92%, transparent)';
+    document.body.append(swatch);
+    const expected=getComputedStyle(swatch).backgroundColor;
+    swatch.remove();
+    const brand=style('.brand-name'),icon=style('.brand-mark');
+    return {
+      small:matchMedia('(max-width:520px)').matches,
+      compact:matchMedia('(max-width:680px), (pointer:coarse)').matches,
+      available:document.documentElement.clientWidth,
+      inner:box('.header-inner').width,
+      palette:[style('body').backgroundColor,brand.color,style('header').backgroundColor],
+      expected,
+      title:[brand.fontSize,brand.fontWeight],
+      mark:[icon.width,icon.height,icon.borderRadius],
+      gap:style('[data-bk-actions]').columnGap,
+      controls:[...document.querySelectorAll('header [data-bk-action]')].map(el=>{
+        const {width,height}=el.getBoundingClientRect();
+        return [el.dataset.bkAction,width,height];
+      })
+    };
+  });
+  assert.deepEqual(header.palette,['rgb(245, 245, 242)','rgb(32, 33, 31)',header.expected]);
+  assert.equal(header.inner,Math.min(1180,header.available));
+  assert.deepEqual(header.title,[header.small?'15px':'17px','700']);
+  assert.deepEqual(header.mark,header.small?['34px','34px','10px']:['38px','38px','11px']);
+  assert.equal(header.gap,header.compact?'8px':'16px');
+  assert.deepEqual(header.controls,[['language',44,44],['help',44,44]]);
+}
 async function checkWidth(page,width,height){
   await page.setViewportSize({width,height});
   const phone=width<=820;
-  const font=await page.locator('.brand-name').evaluate(e=>getComputedStyle(e).fontSize);
   for(let i=0;i<2;i++){
     const language=await page.locator('html').getAttribute('lang');
     assert.equal(await page.locator('#languageButton').textContent(),language==='ja'?'EN':'JA');
     assert.equal(await page.locator('#brandName').textContent(),'Spotlight Video');
-    assert.equal(await page.locator('.brand-name').evaluate(e=>getComputedStyle(e).fontSize),font);
+    await checkHeader(page);
     assert.equal(await page.locator('.local-badge').isVisible(),!phone);
     assert.equal(await page.locator('body > footer').isVisible(),!phone);
     assert.equal(await page.locator('#chooseFiles').isVisible(),phone);
     assert.equal(await page.locator('[data-i18n=drop]').isVisible(),!phone);
+    const art=await page.evaluate(async()=>{
+      const poster=document.querySelector('#poster');
+      await poster.decode();
+      const whole=poster.getBoundingClientRect();
+      const edit=document.querySelector('#demoOutput').getBoundingClientRect();
+      const crop=document.querySelector('.poster-focus').getBoundingClientRect();
+      return whole.width>0 && whole.right<edit.left && Math.abs(whole.height-edit.height)<1 &&
+        crop.left>whole.left && crop.right<whole.right && crop.width>whole.width*.2;
+    });
+    assert.ok(art,'sample edit must leave the whole original visible');
     await inBounds(page,'.brand,header button,#demoButton,#landing button');
     await checkHelp(page,language);
     await page.locator('#languageButton').click();
@@ -124,7 +172,7 @@ async function checkClipboard(page){
   await copy.click();
   const copied=await page.evaluate(()=>window.lastCopy);
   assert.ok(copied.startsWith('Spotlight Video / v'+config.version+' / '));
-  assert.doesNotMatch(copied,/\.mp4|Kitty Live|userAgent|file:\/\//i);
+  assert.doesNotMatch(copied,/\.mp4|Stage Dance|userAgent|file:\/\//i);
   assert.ok(await manual.isHidden());
   await copy.click();
   await manual.waitFor();
@@ -166,15 +214,11 @@ async function checkOverviewSwitch(page){
 async function table(page){
   await page.locator('#demoButton').click();
   await page.waitForFunction(()=>['ready','error'].includes(document.body.dataset.phase));
-  if(await page.locator('#warning').isVisible()){
-    const msg=await page.locator('#warningText').textContent();
-    assert.match(msg,/形式|ブラウザ/);
-    console.log('Decoder unavailable in this build. Checked the error. '+msg);
-    return;
-  }
+  assert.ok(await page.locator('#warning').isHidden(),await page.locator('#warningText').textContent());
   const name=await page.locator('#fileName').textContent();
-  for(const [width,height] of [[1360,900],[821,710],[820,740],[740,360],[390,844],[320,540]]){
+  for(const [width,height] of [[1360,900],[821,710],[820,740],[740,360],[414,786],[390,844],[320,540]]){
     await page.setViewportSize({width,height});
+    await checkHeader(page);
     for(let i=0;i<2;i++){
       for(const tab of ['subjects','framing','exporting']){
         await page.locator('[data-mobile-page-target='+tab+']').click();
@@ -182,6 +226,7 @@ async function table(page){
         assert.equal(await page.locator('[data-mobile-page]:visible').count(),1);
         await inBounds(page,'.filebar button,.monitor button,#tabs button,.panel button,.panel input,.panel select,.viewer canvas');
         const phone=width<=820;
+        assert.equal(await page.locator('#demoCue').isVisible(),phone && tab==='subjects');
         assert.equal(await page.locator('#sourceCanvas').isVisible(),!phone||tab==='subjects');
         assert.equal(await page.locator('#resultCanvas').isVisible(),!phone||tab!=='subjects');
         const a=await page.locator('#viewer').boundingBox(),b=await page.locator('.transport').boundingBox();
@@ -214,7 +259,7 @@ async function table(page){
     await context.route(/^https?:/,route=>route.abort());
     page.setDefaultTimeout(20000);
     for(const [variant,sizes] of [
-      ['index.html',[[320,540],[390,844],[740,360],[820,760],[821,710],[1360,900]]],
+      ['index.html',[[320,540],[390,844],[414,786],[520,740],[521,740],[740,360],[820,760],[821,710],[1360,900]]],
       ['index.self-extract.html',[[390,640],[1360,900]]]
     ]){
       await page.goto(pathToFileURL(path.resolve(__dirname,'../dist',variant)).href,{timeout:60000});

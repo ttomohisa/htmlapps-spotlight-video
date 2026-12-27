@@ -13,6 +13,16 @@ https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
 The standalone build omits external source map directives. No library logic
 is changed. See licenses/mediabunny.txt.
 
+## tinyh264 0.0.7
+
+Erik De Rijcke and h264bsd contributors. Apache License 2.0.
+Copyright (C) 2009 The Android Open Source Project.
+https://github.com/udevbe/tinyh264
+https://github.com/oneam/h264bsd
+https://registry.npmjs.org/tinyh264/-/tinyh264-0.0.7.tgz
+The unchanged es/TinyH264.js module contains the WebAssembly decoder
+used only for the included dance clip. See licenses/apache-2.0.txt.
+
 ## h264-mp4-encoder 2.0.0
 
 Copyright (c) 2020 Trevor Sundberg. MIT License.
@@ -72,5 +82,22 @@ It omits 144 redundant graph input declarations for constant initializers.
 The weights, operations and outputs are unchanged. The two Apache models
 are covered by licenses/apache-2.0.txt.
 
-The short Kitty Live example and its poster are original artwork for this
-application. They contain no recorded performance or music.
+## Stage Dance
+
+The silent 3D animation and its poster were rendered for Spotlight Video.
+The staging, lighting, costumes and camera were created in Blender. The
+three performers use retargeted motion from CMU subject 94, take 01, from
+the BVH conversion by Bruce Hahne.
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The
+database was created with funding from NSF EIA-0196217.
+https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt
+https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/094/94_01.bvh
+
+The characters were adapted from MakeHuman's CC0 base mesh, default rig,
+weights and adult character targets. Credits include Manuel Bastioni,
+Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Only the rendered clip and poster are included in the app.

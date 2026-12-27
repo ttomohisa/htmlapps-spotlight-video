@@ -10,6 +10,13 @@
       "integrity": "sha512-/1FZuI/nWLOxvDSNTyTh5dYaVenQvAzfBm3c+jkVCiaPeuR1rSoEKS5plM8l8cJxp2TLD3BhNNtYVp4lHkh4Og=="
     },
     {
+      "id": "demodecoder",
+      "package": "tinyh264",
+      "version": "0.0.7",
+      "tarballSha256": "1e4843ab70246aec37d0a3e76614dae35ddbfdaa1acbda3ebfcbdb3c294ee4a5",
+      "integrity": "sha512-etkBRgYkSFBdAi2Cqk4sZgi+xWs/vhzNgvjO3z2i4WILeEmORiNqxuQ4URJatrWQ9LPNV3WPWAtzsh/LA/XL/g=="
+    },
+    {
       "id": "ort",
       "package": "onnxruntime-web",
       "version": "1.22.0",

@@ -160,7 +160,7 @@ function showProgress(job,ratio,text,canvas,point) {
     canvasSize(dest,size.w,size.h);
     const g=dest.getContext('2d');
     g.drawImage(canvas,0,0,size.w,size.h);
-    if (point) drawTarget(g,point,point.c<.56 ? '#ffc65b' : '#65ffce');
+    if (point) drawTarget(g,point,point.c<REVIEW_CONFIDENCE ? '#ffc65b' : '#65ffce');
   }
 }
 async function runJob(key,fallback,execute) {
@@ -242,7 +242,7 @@ async function chooseMedia(file,demo=false) {
   if (state.media && (state.dirty || state.results.length) && !await confirmation('discard')) return;
   resetSource();
   const ok=await runJob('loading','badFile',async(signal,progress,valid)=>{
-    const media=await openMedia(file,signal,k=>progress(k,tr('checkingVideo')));
+    const media=await openMedia(file,signal,k=>progress(k,tr('checkingVideo')),demo);
     try { valid(); } catch (error) { media.dispose();throw error; }
     state.media=media;state.project=makeProject(media);state.demo=demo;
     state.t=media.frames[0];
@@ -286,7 +286,7 @@ inputFile($('#filesInput'),chooseMedia);
 $('#chooseVideo').onclick=()=>$('#videoInput').click();
 $('#chooseFiles').onclick=()=>$('#filesInput').click();
 $('#demoButton').onclick=()=>{
-  const file=new File([StandaloneAssets.bytes('spotlight','demo')],'Kitty Live.mp4',{type:'video/mp4'});
+  const file=new File([StandaloneAssets.bytes('spotlight','demo')],'Stage Dance.mp4',{type:'video/mp4'});
   chooseMedia(file,true);
 };
 $('#closeVideo').onclick=async()=>{
@@ -311,10 +311,13 @@ dropzone.ondrop=e=>{
 const poster=$('#poster');
 poster.onload=()=>{
   const p={source:{w:poster.naturalWidth,h:poster.naturalHeight},settings:{...defaultSettings,zoom:1.28},motion:[],faces:[]};
-  const sub=addAnchor(makeSubject(1),{t:0,x:.515,y:.60});
+  const sub=addAnchor(makeSubject(1),{t:0,x:.545,y:.50});
   const c=newCanvas(p.source.w,p.source.h);
   c.getContext('2d').drawImage(poster,0,0);
-  paintResult($('#demoOutput'),c,buildCamera(p,sub),0);
+  const {crop}=paintResult($('#demoOutput'),c,buildCamera(p,sub),0);
+  Object.assign($('.poster-focus').style,{
+    left:crop.x*100+'%',top:crop.y*100+'%',width:crop.w*100+'%',height:crop.h*100+'%'
+  });
 };
 poster.src=StandaloneAssets.blobUrl('spotlight','poster');
 
@@ -356,7 +359,7 @@ function drawSource() {
   g.save();
   g.fillStyle='rgba(10,19,24,.24)';
   g.beginPath();g.rect(0,0,w,h);g.rect(x,y,crop.w*w,crop.h*h);g.fill('evenodd');
-  const colour=(!state.aim && point.c<.56) ? '#ffca64' : '#84f6cd';
+  const colour=(!state.aim && point.c<REVIEW_CONFIDENCE) ? '#ffca64' : '#84f6cd';
   g.strokeStyle=colour;
   g.lineWidth=clamp(Math.min(w,h)/300,1.2,5);
   g.strokeRect(x,y,crop.w*w,crop.h*h);g.restore();
@@ -403,12 +406,15 @@ function updateFrame() {
       return now;
     }};
   }
-  const pose=paintResult(result,picture,show,t);
+  // Only one view is visible on a phone. Avoid scaling the other view
+  // during playback. Switching views, pausing or seeking repaints it.
+  const single=state.playing && mobile.matches;
+  const pose=single && state.view==='source' ? show.pose(t) : paintResult(result,picture,show,t);
   const visible=!!camera.layout.full && !['wide','cut'].includes(pose.gap?.mode);
   if (positionedLayout!==camera.layout || visible===overview.hidden) {
     positionedLayout=camera.layout;overview.hidden=!visible;positionOverview();
   }
-  drawSource();
+  if (!single || state.view==='source') drawSource();
   const frame=frameIndex(media,t);
   setText('#atTime',clock(t,true));setText('#totalTime',clock(media.duration));
   $('#seek').value=frame;
@@ -456,7 +462,7 @@ async function filmstrip(media,generation) {
   const w=canvas.width/count,h=canvas.height;
   const s=fitDimensions(media.w,media.h,212);
   const sink=frameSink(media,s);
-  const times=Array.from({length:count},(_,i)=>media.origin+media.duration*(i+.45)/count);
+  const times=filmstripTimes(media,count);
   let i=0;
   try {
     for await (const frame of sink.canvasesAtTimestamps(times)) {
@@ -466,6 +472,7 @@ async function filmstrip(media,generation) {
         ctx.drawImage(frame.canvas,crop.x*s.w,crop.y*s.h,crop.w*s.w,crop.h*s.h,i*w,0,w+1,h);
       }
       i++;
+      if (media.reader?.software) await giveTime();
     }
     if (serial===stripSerial && generation===state.generation) canvas.dataset.ready=String(count);
   } catch { /* timeline controls work without thumbnails */ }
@@ -496,10 +503,13 @@ function drawTimeline() {
   setText('#rangeLabel',intervalLabel(p.start,p.end));
   setText('#trimInfo',clock(spanDuration(keptSpans(sub,p.start,p.end)),true));
   $('#reviewLegend').hidden=!reviews.length;
+  $('#demoCue').hidden=!state.demo || !!sub.anchors.length || !!reviews.length;
 }
 function pausePlayback() {
+  const wasPlaying=state.playing;
   state.playing=false;state.playSerial++;
   if (state.media) state.media.player.pause();
+  if (wasPlaying) updateFrame();
   setLabel($('#play'),'play');setIcon($('#play'),'play');
 }
 function seekBusy(busy) {
@@ -573,6 +583,53 @@ async function startPlayback() {
     state.t=stamp;capture(source);updateFrame();
   };
   const done=()=>{ if (live()) {pausePlayback();seek(Math.max(start,state.project.end-2*EPS));} };
+  async function playFrames() {
+    // Reuse decoded pictures for the silent demo and for browsers without
+    // native playback. Keep the preview clock independent of decoder speed.
+    if (media.audio) showToast(tr('noPlayback'));
+    try {
+      const spans=keptSpans(active(),start,state.project.end);
+      if (media.reader?.software) {
+        // On a busy phone, request only the frame due on this paint. Frame
+        // stepping, tracking and export still use the exact source index.
+        let then=performance.now(),elapsed=0,previous=-1;
+        for (const {a,b,offset} of spans) {
+          while (elapsed<offset+b-a-EPS) {
+            if (!live()) return;
+            const index=frameIndex(media,a+elapsed-offset);
+            if (index!==previous) {
+              const t=media.frames[index];
+              const item=await media.preview.getCanvas(media.origin+t);
+              show(item.canvas,t);
+              previous=index;
+            }
+            await new Promise(requestAnimationFrame);
+            const now=performance.now();
+            elapsed+=(now-then)*player.playbackRate/1000;
+            then=now;
+          }
+        }
+        done();
+        return;
+      }
+      let due=performance.now();
+      for (const span of spans) {
+        if (!live()) return;
+        for await (const item of media.preview.canvases(media.origin+span.a-EPS,media.origin+span.b)) {
+          if (!live()) return;
+          const wait=due-performance.now();
+          if (wait>0) await new Promise(ok=>setTimeout(ok,wait));
+          else if (wait< -90) { await giveTime();due=performance.now(); }
+          if (!live()) return;
+          const t=item.timestamp-media.origin;
+          show(item.canvas,t);
+          due+=(Math.min(frameAfter(media,t),span.b)-t)*1000/+$('#rate').value;
+        }
+      }
+      done();
+    } catch { if (live()) {pausePlayback();warn('decodeFailed');} }
+  }
+  if (media.reader?.software) return playFrames();
   try {
     player.currentTime=Math.max(0,start+media.origin);
     await player.play();
@@ -590,29 +647,7 @@ async function startPlayback() {
     player.onended=done;
     player.onerror=()=>{if (live()) {pausePlayback();warn('decodeFailed');}};
     request();
-  } catch {
-    if (!live()) return;
-    // A WebCodecs decoder may exist without native <video> playback.
-    // Keep playback usable with a paced, silent canvas iterator.
-    if (media.audio) showToast(tr('noPlayback'));
-    const startAt=performance.now();
-    try {
-      const spans=keptSpans(active(),start,state.project.end);
-      for (const s of spans) {
-        if (!live()) return;
-        for await (const item of media.preview.canvases(media.origin+s.a-EPS,media.origin+s.b)) {
-          if (!live()) return;
-          const t=item.timestamp-media.origin;
-          const elapsed=(s.offset+t-s.a)*1000/+$('#rate').value;
-          const wait=startAt+elapsed-performance.now();
-          if (wait>0) await new Promise(ok=>setTimeout(ok,wait));
-          if (!live()) return;
-          if (wait> -90) show(item.canvas,t);
-        }
-      }
-      done();
-    } catch { if (live()) {pausePlayback();warn('decodeFailed');} }
-  }
+  } catch { if (live()) return playFrames(); }
 }
 $('#play').onclick=startPlayback;
 $('#previous').onclick=()=>step(-1);
@@ -807,7 +842,7 @@ function displaySubjects() {
   $('#trackAll').disabled=state.seeking || !sub.anchors.length;
   $('#track').hidden=!sub.anchors.length || (sub.path.length>0 && !state.localFix);
   setText('#track span',tr(sub.path.length?'retrack':'track'));
-  setText('#tapHint',tr(!sub.anchors.length ? (state.demo ? 'demoHint':'newHint') :
+  setText('#tapHint',tr(!sub.anchors.length ? (state.demo && state.project.subjects.length===1 ? 'demoHint':'newHint') :
     state.localFix && sub.path.length ? 'fixLocalHint' : state.reviews.length ? 'reviewHint':'fixHint'));
   setText('#subjectLabel',sub.anchors.length ? nameOf(sub) : '');
   const reviews=$('#reviewList');
@@ -1118,7 +1153,7 @@ function renderAvailability() {
     state.supported===null ? 'checking' : !state.supported ? 'noEncoder' : '';
   $('#exportIssue').hidden=!issue;
   setText('#exportIssue',issue ? tr(issue) : '');
-  const compatible=!!state.media.reader || state.supported==='software' ||
+  const compatible=(!!state.media.reader && !state.media.reader.software) || state.supported==='software' ||
     state.media.unavailableEncoders?.has(JSON.stringify(config));
   $('#compatNote').hidden=!compatible;
   setText('#compatNote',compatible ? tr('compatMode') : '');
