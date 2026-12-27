@@ -71,10 +71,35 @@ async function readStill(sink,stamp) {
   for await (const first of sink.canvases(stamp-EPS)) return first;
   return null;
 }
-async function openMedia(file, signal, progress, demo=false) {
+// A single failed module load or first picture must not send the sample
+// straight back to a device decoder that may supply black frames. Retry
+// once on the next task, releasing the partial reader before trying again.
+async function openDemoPreview(media,size,signal) {
+  for (let attempt=0;attempt<2;attempt++) {
+    abortIf(signal);
+    let reader;
+    try {
+      reader=await demoReader(media,signal);
+      const preview=frameSink({...media,reader},size,signal);
+      const initial=await readStill(preview,media.origin+media.frames[0]);
+      abortIf(signal);
+      if (initial) return {reader,preview,initial};
+    } catch (error) {
+      if (attempt && !signal.aborted) console.warn('Spotlight Video sample decoder unavailable',error?.name);
+    }
+    reader?.dispose();
+    abortIf(signal);
+    if (!attempt) await giveTime();
+  }
+  return null;
+}
+async function openMedia(file, signal, progress, demoBytes=null) {
   if (!file || file.size < 12) throw Error('badFile');
   const m = await library();
-  const input = new m.Input({ formats:[m.MP4,m.QTFF,m.WEBM], source:new m.BlobSource(file,{maxCacheSize:16*1024*1024}) });
+  // The packaged clip is already in memory. Avoid re-reading a synthetic
+  // File through the browser's blob store, especially after self-extraction.
+  const source=demoBytes ? new m.BufferSource(demoBytes) : new m.BlobSource(file,{maxCacheSize:16*1024*1024});
+  const input = new m.Input({ formats:[m.MP4,m.QTFF,m.WEBM], source });
   let url, player, reader;
   const dispose = () => {
     reader?.dispose();
@@ -112,17 +137,12 @@ async function openMedia(file, signal, progress, demo=false) {
     const identity = { w,h,size:file.size,tag,frames:frames.length };
     const media={ m,input,video,audio,origin,duration,file,w,h,identity,rotation,fps,frames,dispose };
     let preview,initial;
-    if (demo && typeof WebAssembly==='object') {
-      try {
-        reader=media.reader=await demoReader(media,signal);
-        preview=frameSink(media,small,signal);
-        initial=await readStill(preview,origin+frames[0]);
-      } catch {
-        // A viewer may expose WebAssembly but block compilation. Keep
-        // normal browser playback available in that case.
-        reader?.dispose();
-        reader=media.reader=null;
-        abortIf(signal);
+    if (demoBytes && typeof WebAssembly==='object') {
+      const demo=await openDemoPreview(media,small,signal);
+      if (demo) {
+        reader=media.reader=demo.reader;
+        preview=demo.preview;
+        initial=demo.initial;
       }
     }
     if (!initial && typeof VideoDecoder==='function' && typeof VideoFrame==='function') {

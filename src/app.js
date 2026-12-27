@@ -237,14 +237,14 @@ function resetSource() {
   $('#rate').value='1';$('#fileName').removeAttribute('title');
   warn('');setPhase('empty');
 }
-async function chooseMedia(file,demo=false) {
+async function chooseMedia(file,demoBytes=null) {
   if (!file || state.job) return;
   if (state.media && (state.dirty || state.results.length) && !await confirmation('discard')) return;
   resetSource();
   const ok=await runJob('loading','badFile',async(signal,progress,valid)=>{
-    const media=await openMedia(file,signal,k=>progress(k,tr('checkingVideo')),demo);
+    const media=await openMedia(file,signal,k=>progress(k,tr('checkingVideo')),demoBytes);
     try { valid(); } catch (error) { media.dispose();throw error; }
-    state.media=media;state.project=makeProject(media);state.demo=demo;
+    state.media=media;state.project=makeProject(media);state.demo=!!demoBytes;
     state.t=media.frames[0];
     state.picture=newCanvas(media.initial.width,media.initial.height);
     capture(media.initial);
@@ -286,8 +286,8 @@ inputFile($('#filesInput'),chooseMedia);
 $('#chooseVideo').onclick=()=>$('#videoInput').click();
 $('#chooseFiles').onclick=()=>$('#filesInput').click();
 $('#demoButton').onclick=()=>{
-  const file=new File([StandaloneAssets.bytes('spotlight','demo')],'Stage Dance.mp4',{type:'video/mp4'});
-  chooseMedia(file,true);
+  const bytes=StandaloneAssets.bytes('spotlight','demo');
+  chooseMedia(new File([bytes],'Stage Dance.mp4',{type:'video/mp4'}),bytes);
 };
 $('#closeVideo').onclick=async()=>{
   if (!isReady()) return;

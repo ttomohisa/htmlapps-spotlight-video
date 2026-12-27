@@ -10,6 +10,36 @@ const context=vm.createContext({APP_CONFIG:{slug:'spotlight-video'},readStorage:
 const expression=(code)=>vm.runInContext(code,context);
 expression(core+'\n'+read('project')+'\n'+read('tracker')+'\n'+read('export-worker'));
 function evaluate(code) {return JSON.parse(JSON.stringify(expression('(()=>{'+code+'})()')));}
+test('sample startup releases failed readers, retries once and honours cancellation',async()=>{
+  const media={origin:0,frames:[0]},size={w:4,h:4};
+  for (const failure of ['first','both','cancel']) {
+    const control=new AbortController(),disposed=[];
+    let starts=0;
+    const open=vm.runInNewContext(read('media')+'\nopenDemoPreview',{
+      DOMException,setTimeout,console:{warn(){}},
+      demoReader:async()=>{
+        const attempt=++starts;
+        return {attempt,dispose:()=>disposed.push(attempt)};
+      },
+      frameSink:({reader})=>({getCanvas:async()=>{
+        if(failure==='cancel') control.abort();
+        if(reader.attempt===1 || failure==='both') throw new Error('decodeFailed');
+        return {canvas:'valid'};
+      }})
+    });
+    const result=open(media,size,control.signal);
+    if(failure==='cancel') {
+      await assert.rejects(result,{name:'AbortError'});
+      assert.equal(starts,1);
+    } else {
+      const opened=await result;
+      if(failure==='both') assert.equal(opened,null);
+      else assert.equal(opened.initial.canvas,'valid');
+      assert.equal(starts,2);
+    }
+    assert.deepEqual(disposed,failure==='both'?[1,2]:[1]);
+  }
+});
 test('sample decoder prepares AVC configuration for independent keyframe reads',()=>{
   const convert=vm.runInNewContext(read('compatibility')+'\ndemoParameterSets');
   const config=Uint8Array.from([1,66,192,31,255,225,0,3,103,66,192,1,0,2,104,6]);

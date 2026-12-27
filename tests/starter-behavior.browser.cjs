@@ -437,6 +437,27 @@ async function checkCompressed(browser){
     await page.goto(local('index.self-extract.html'),{timeout:60000});
     await page.locator('#demoButton').waitFor({timeout:40000});
     await openDemo(page);
+    // A normal first open and a second one with a transient decoder
+    // failure must both work. Falling back to a device video can report
+    // success with a black frame, or a format error on WebKit for Windows.
+    await page.locator('#closeVideo').tap();
+    await page.evaluate(require('./black-video.cjs'));
+    await page.evaluate(()=>{
+      const assets=window.StandaloneAssets;
+      window.decoderStarts=0;
+      window.StandaloneAssets=Object.freeze({...assets,async importModule(id,key) {
+        if(id==='demodecoder' && ++window.decoderStarts===1)
+          throw new DOMException('Transient decoder startup failure','NotSupportedError');
+        return assets.importModule(id,key);
+      }});
+    });
+    await openDemo(page);
+    assert.deepEqual(await page.evaluate(()=>[window.decoderStarts,window.badDraws]),[2,0]);
+    await seek(page,68);
+    assert.equal(await page.locator('#atTime').textContent(),'00:02.26');
+    await checkPictures(page);
+    assert.equal(await page.evaluate(()=>window.badDraws),0);
+    console.log(engine+' recovered on a second sample open after a decoder startup failure');
     const rail=page.locator('#rail');
     await rail.scrollIntoViewIfNeeded();
     const r=await rail.boundingBox();

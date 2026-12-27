@@ -940,7 +940,10 @@
         }
         if (!expanded) {
           // This bootstrap module is deliberately stored uncompressed.
-          inflateModule ||= StandaloneAssets.importModule('inflate', 'main');
+          inflateModule ||= StandaloneAssets.importModule('inflate', 'main').catch(error => {
+            inflateModule = null;
+            throw error;
+          });
           expanded = (await inflateModule).gunzipSync(stored);
         }
         if (Number.isFinite(asset.originalBytes) && expanded.byteLength !== asset.originalBytes) {
@@ -967,7 +970,13 @@
         },
         async bytesAsync(dependencyId, assetKey) {
           const cacheKey = `${dependencyId}/${assetKey}`;
-          if (!assetByteCache.has(cacheKey)) assetByteCache.set(cacheKey, inflateAsset(getAsset(dependencyId, assetKey)));
+          // Share work in flight, but a failed expansion must be retryable.
+          if (!assetByteCache.has(cacheKey)) {
+            assetByteCache.set(cacheKey, inflateAsset(getAsset(dependencyId, assetKey)).catch(error => {
+              assetByteCache.delete(cacheKey);
+              throw error;
+            }));
+          }
           return new Uint8Array(await assetByteCache.get(cacheKey));
         },
         text(dependencyId, assetKey) {
