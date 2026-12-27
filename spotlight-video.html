@@ -8262,9 +8262,9 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details></div>
         </details>
-        <div data-bk-info data-name="Spotlight Video" data-version="1.0.0" data-built="2026-12-27 09:35 UTC" data-revision="41403fbf5e38cea0684cd7ef37eb174e1d79920a" data-variant="">
+        <div data-bk-info data-name="Spotlight Video" data-version="1.0.0" data-built="2026-12-27 09:44 UTC" data-revision="c3cf31a5c369041799aca2219604b010f0b0e74d" data-variant="">
           <p class="bk-credit">Copyright (c) 2026 ttomohisa</p>
-          <div class="bk-source"><span data-bk-ja>ソースコード</span><span data-bk-en>Source code</span><a data-bk-source href="https://github.com/ttomohisa/htmlapps-spotlight-video/tree/41403fbf5e38cea0684cd7ef37eb174e1d79920a" rel="noopener noreferrer" target="_blank">https://github.com/ttomohisa/htmlapps-spotlight-video/tree/41403fbf5e38cea0684cd7ef37eb174e1d79920a</a></div>
+          <div class="bk-source"><span data-bk-ja>ソースコード</span><span data-bk-en>Source code</span><a data-bk-source href="https://github.com/ttomohisa/htmlapps-spotlight-video/tree/c3cf31a5c369041799aca2219604b010f0b0e74d" rel="noopener noreferrer" target="_blank">https://github.com/ttomohisa/htmlapps-spotlight-video/tree/c3cf31a5c369041799aca2219604b010f0b0e74d</a></div>
           <div class="bk-actions">
             <button type="button" data-bk-copy>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg>
@@ -8286,7 +8286,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details><
       'use strict';
 
       const APP_CONFIG = {"$schema":"./schemas/app-config.schema.json","name":"Spotlight Video","nameJa":"Spotlight Video","slug":"spotlight-video","version":"1.0.0","description":"Select a subject to make a close-up or combine it with the full view.","descriptionJa":"主役を選んで、アップだけの動画や全景と並べた動画を作れます。","defaultLanguage":"ja","repository":{"name":"htmlapps-spotlight-video","owner":"ttomohisa"},"build":{"output":"dist/index.html","blockRuntimeNetwork":true,"selfExtract":{"enabled":true,"output":"dist/index.self-extract.html"},"sizeBudget":{"readableWarningMb":23,"selfExtractWarningMb":23}}};
-      const BUILD_MANIFEST = {"schemaVersion":2,"builder":"single-html-app-template/1.3","generatedAtUtc":"2026-12-27T09:35:50.8286748Z","repositoryUrl":"https://github.com/ttomohisa/htmlapps-spotlight-video","licenseText":"MIT License\n\nCopyright (c) 2026 ttomohisa\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.","thirdPartyNotices":"# Spotlight Video — third-party notices\n\nThe application code is MIT licensed. This distribution includes the following\nseparately licensed materials. The complete license texts are in licenses/ and\nin the offline Help panel. The dependency and vendor manifests pin the inputs.\n\n## Mediabunny 1.66.8\n\nCopyright (c) Vanilagy and contributors. Mozilla Public License 2.0.\nhttps://github.com/Vanilagy/mediabunny\nSource for the bundled library is available in the npm release, including src/\nhttps://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz\nThe standalone build omits external source map directives. No library logic\nis changed. See licenses/mediabunny.txt.\n\n## h264-mp4-encoder 2.0.0\n\nCopyright (c) 2020 Trevor Sundberg. MIT License.\nhttps://github.com/TrevorSundberg/h264-mp4-encoder\nThe two unmodified WebAssembly binaries in the npm distribution contain\nminih264 and runtime code. See licenses/avc.txt for the MIT and CC0 terms,\ncomponent sources and patent note. Spotlight Video calls the encoder\ndirectly and passes the encoded samples to Mediabunny for MP4 packaging.\n\n## fflate 0.8.4\n\nCopyright (c) 2026 Arjun Barrett. MIT License.\nhttps://github.com/101arrowz/fflate\nThe unmodified browser ES module expands embedded gzip data on browsers\nwithout DecompressionStream. See licenses/fflate.txt.\n\n## js-sha256 1.1.0\n\nCopyright (c) 2014-2026 Chen, Yi-Cyuan. MIT License.\nhttps://github.com/emn178/js-sha256\nThe minified npm build is wrapped in a private module at runtime when\nWeb Crypto is unavailable. See licenses/sha256.txt.\n\n## ONNX Runtime Web 1.22.0\n\nCopyright (c) Microsoft Corporation. MIT License.\nhttps://github.com/microsoft/onnxruntime/tree/v1.22.0\nSee licenses/onnxruntime.txt and licenses/ort-notices.txt. The WASM runtime\nand loader are embedded from the npm release. The in-memory Emscripten\nbootstrap uses a placeholder filename when wasmBinary has already been\nprovided. This avoids resolving a relative URL against a blob URL.\nFor offline WebKit compatibility the worker links the Emscripten factory\ndirectly (no module wrapper or pthread entry point), resolves import.meta.url\nto the worker location and replaces the loader's dynamic module import with\nthat factory. Inference is single threaded. The original bundles stay pinned.\n\n## NanoDet person detector\n\nOpenCV Zoo, object_detection_nanodet_2022nov.onnx. Apache License 2.0.\nhttps://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet\nhttps://github.com/RangiLyu/nanodet\nThe unmodified model is stored as vendor/nanodet.onnx.\n\n## YuNet face detector\n\nCopyright (c) Shiqi Yu. MIT License. See licenses/yunet.txt.\nhttps://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet\nThe unmodified face_detection_yunet_2026may.onnx is stored as vendor/yunet.onnx.\n\n## SFace face representation\n\nOpenCV Zoo, face_recognition_sface_2021dec_int8.onnx. Apache License 2.0.\nhttps://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface\nThe copy in vendor/sface.onnx is the static-graph variant distributed by\nhttps://github.com/ttomohisa/htmlapps-popup-face-check-in\nIt omits 144 redundant graph input declarations for constant initializers.\nThe weights, operations and outputs are unchanged. The two Apache models\nare covered by licenses/apache-2.0.txt.\n\nThe short Kitty Live example and its poster are original artwork for this\napplication. They contain no recorded performance or music.","app":{"name":"Spotlight Video","slug":"spotlight-video","version":"1.0.0"},"dependencies":[{"id":"media","package":"mediabunny","version":"1.66.8","license":"MPL-2.0","homepage":"https://mediabunny.dev/","tarballSha256":"250b5175d647f969745d4eab351d39a3a0bd2039eac1c0444ebe87e4d301b2c2","locked":true,"assets":[{"key":"main","path":"dist/bundles/mediabunny.min.cjs","mime":"text/javascript","compression":"gzip","bytes":767577,"storedBytes":200136,"sha256":"444d8b97aae51b9c702b3eba5506ac45b2aee96bc41d9e76525e7fb957bcb65d"}]},{"id":"ort","package":"onnxruntime-web","version":"1.22.0","license":"MIT","homepage":"https://onnxruntime.ai/","tarballSha256":"e293551f9d36d003e293d0f2937fee7b3dfdcef76d71d1449b55e2d4157c7aea","locked":true,"assets":[{"key":"loader","path":"dist/ort.wasm.min.js","mime":"text/javascript","compression":"gzip","bytes":48287,"storedBytes":15556,"sha256":"b828108669bb1b4d91331bf88ab6f5fcb99b95fd253367cea6aaaebe7c4f03fd"},{"key":"glue","path":"dist/ort-wasm-simd-threaded.mjs","mime":"text/javascript","compression":"gzip","bytes":20856,"storedBytes":8391,"sha256":"30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8"},{"key":"wasm","path":"dist/ort-wasm-simd-threaded.wasm","mime":"application/wasm","compression":"gzip","bytes":11210254,"storedBytes":2878594,"sha256":"71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4"}]},{"id":"avc","package":"h264-mp4-encoder","version":"2.0.0","license":"MIT","homepage":"https://github.com/TrevorSundberg/h264-mp4-encoder","tarballSha256":"ec91d99dd90c7ccb8389aba59fed1006181aef40ab85b847b988eed9c437356c","locked":true,"assets":[{"key":"simd","path":"dist/simd.wasm","mime":"application/wasm","compression":"gzip","bytes":160037,"storedBytes":50591,"sha256":"e81e424d3ec1d06896fae8356e9bac0c87aa4fe6b023b269e317f4c29528691b"},{"key":"scalar","path":"dist/scalar.wasm","mime":"application/wasm","compression":"gzip","bytes":115485,"storedBytes":38581,"sha256":"c980b8043135d61df16fd42235032f52794cb01418ad1f2e998418e7bbe8ad28"}]},{"id":"inflate","package":"fflate","version":"0.8.4","license":"MIT","homepage":"https://github.com/101arrowz/fflate","tarballSha256":"fb742a2bbbd6a68afe814a60ae109e18433e2fee4a6a4980f3dec0141306c952","locked":true,"assets":[{"key":"main","path":"esm/browser.js","mime":"text/javascript","compression":"none","bytes":95397,"storedBytes":95397,"sha256":"5b481cfde32ce03ade6f88e8be3561ffacb56962ae4451da4506b0ed3a6c378c"}]},{"id":"fingerprint","package":"js-sha256","version":"1.1.0","license":"MIT","homepage":"https://github.com/emn178/js-sha256","tarballSha256":"480ee0c0b1c25b938979cba35ca613dfbef1f94b3c6feb3f543bf4464bd2f8e3","locked":true,"assets":[{"key":"main","path":"build/sha256.min.js","mime":"text/javascript","compression":"gzip","bytes":8388,"storedBytes":3341,"sha256":"792c87cfbc183908a9ac5f7d4d517bfa95b1fcf3011274efa7cfd0388ee473a4"}]},{"id":"spotlight","package":"spotlight-assets","version":"1.0.0","license":"Apache-2.0, MIT","homepage":"","tarballSha256":"","locked":true,"assets":[{"key":"nanodet","path":"vendor/nanodet.onnx","mime":"application/octet-stream","compression":"gzip","bytes":3800954,"storedBytes":3536651,"sha256":"4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186"},{"key":"yunet","path":"vendor/yunet.onnx","mime":"application/octet-stream","compression":"gzip","bytes":229738,"storedBytes":202145,"sha256":"ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0"},{"key":"sface","path":"vendor/sface.onnx","mime":"application/octet-stream","compression":"gzip","bytes":9890838,"storedBytes":7081115,"sha256":"f40114bfd75760db5207aef0ed61e1279de471e400f0115869ffdcaaf0f77d56"},{"key":"demo","path":"assets/kitty-live.mp4","mime":"video/mp4","compression":"none","bytes":726459,"storedBytes":726459,"sha256":"7a0cec09795874ab24537df0a1461b161312e613a7ebd4c02d1ebcf965d7ecac"},{"key":"poster","path":"assets/kitty-live.webp","mime":"image/webp","compression":"none","bytes":55986,"storedBytes":55986,"sha256":"fe33927150bd038c44bf3ab86633df67e3ce3e9a3fced007bcaac77c4989484e"}]}]};
+      const BUILD_MANIFEST = {"schemaVersion":2,"builder":"single-html-app-template/1.3","generatedAtUtc":"2026-12-27T09:44:41.3660860Z","repositoryUrl":"https://github.com/ttomohisa/htmlapps-spotlight-video","licenseText":"MIT License\n\nCopyright (c) 2026 ttomohisa\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.","thirdPartyNotices":"# Spotlight Video — third-party notices\n\nThe application code is MIT licensed. This distribution includes the following\nseparately licensed materials. The complete license texts are in licenses/ and\nin the offline Help panel. The dependency and vendor manifests pin the inputs.\n\n## Mediabunny 1.66.8\n\nCopyright (c) Vanilagy and contributors. Mozilla Public License 2.0.\nhttps://github.com/Vanilagy/mediabunny\nSource for the bundled library is available in the npm release, including src/\nhttps://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz\nThe standalone build omits external source map directives. No library logic\nis changed. See licenses/mediabunny.txt.\n\n## h264-mp4-encoder 2.0.0\n\nCopyright (c) 2020 Trevor Sundberg. MIT License.\nhttps://github.com/TrevorSundberg/h264-mp4-encoder\nThe two unmodified WebAssembly binaries in the npm distribution contain\nminih264 and runtime code. See licenses/avc.txt for the MIT and CC0 terms,\ncomponent sources and patent note. Spotlight Video calls the encoder\ndirectly and passes the encoded samples to Mediabunny for MP4 packaging.\n\n## fflate 0.8.4\n\nCopyright (c) 2026 Arjun Barrett. MIT License.\nhttps://github.com/101arrowz/fflate\nThe unmodified browser ES module expands embedded gzip data on browsers\nwithout DecompressionStream. See licenses/fflate.txt.\n\n## js-sha256 1.1.0\n\nCopyright (c) 2014-2026 Chen, Yi-Cyuan. MIT License.\nhttps://github.com/emn178/js-sha256\nThe minified npm build is wrapped in a private module at runtime when\nWeb Crypto is unavailable. See licenses/sha256.txt.\n\n## ONNX Runtime Web 1.22.0\n\nCopyright (c) Microsoft Corporation. MIT License.\nhttps://github.com/microsoft/onnxruntime/tree/v1.22.0\nSee licenses/onnxruntime.txt and licenses/ort-notices.txt. The WASM runtime\nand loader are embedded from the npm release. The in-memory Emscripten\nbootstrap uses a placeholder filename when wasmBinary has already been\nprovided. This avoids resolving a relative URL against a blob URL.\nFor offline WebKit compatibility the worker links the Emscripten factory\ndirectly (no module wrapper or pthread entry point), resolves import.meta.url\nto the worker location and replaces the loader's dynamic module import with\nthat factory. Inference is single threaded. The original bundles stay pinned.\n\n## NanoDet person detector\n\nOpenCV Zoo, object_detection_nanodet_2022nov.onnx. Apache License 2.0.\nhttps://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet\nhttps://github.com/RangiLyu/nanodet\nThe unmodified model is stored as vendor/nanodet.onnx.\n\n## YuNet face detector\n\nCopyright (c) Shiqi Yu. MIT License. See licenses/yunet.txt.\nhttps://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet\nThe unmodified face_detection_yunet_2026may.onnx is stored as vendor/yunet.onnx.\n\n## SFace face representation\n\nOpenCV Zoo, face_recognition_sface_2021dec_int8.onnx. Apache License 2.0.\nhttps://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface\nThe copy in vendor/sface.onnx is the static-graph variant distributed by\nhttps://github.com/ttomohisa/htmlapps-popup-face-check-in\nIt omits 144 redundant graph input declarations for constant initializers.\nThe weights, operations and outputs are unchanged. The two Apache models\nare covered by licenses/apache-2.0.txt.\n\nThe short Kitty Live example and its poster are original artwork for this\napplication. They contain no recorded performance or music.","app":{"name":"Spotlight Video","slug":"spotlight-video","version":"1.0.0"},"dependencies":[{"id":"media","package":"mediabunny","version":"1.66.8","license":"MPL-2.0","homepage":"https://mediabunny.dev/","tarballSha256":"250b5175d647f969745d4eab351d39a3a0bd2039eac1c0444ebe87e4d301b2c2","locked":true,"assets":[{"key":"main","path":"dist/bundles/mediabunny.min.cjs","mime":"text/javascript","compression":"gzip","bytes":767577,"storedBytes":200136,"sha256":"444d8b97aae51b9c702b3eba5506ac45b2aee96bc41d9e76525e7fb957bcb65d"}]},{"id":"ort","package":"onnxruntime-web","version":"1.22.0","license":"MIT","homepage":"https://onnxruntime.ai/","tarballSha256":"e293551f9d36d003e293d0f2937fee7b3dfdcef76d71d1449b55e2d4157c7aea","locked":true,"assets":[{"key":"loader","path":"dist/ort.wasm.min.js","mime":"text/javascript","compression":"gzip","bytes":48287,"storedBytes":15556,"sha256":"b828108669bb1b4d91331bf88ab6f5fcb99b95fd253367cea6aaaebe7c4f03fd"},{"key":"glue","path":"dist/ort-wasm-simd-threaded.mjs","mime":"text/javascript","compression":"gzip","bytes":20856,"storedBytes":8391,"sha256":"30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8"},{"key":"wasm","path":"dist/ort-wasm-simd-threaded.wasm","mime":"application/wasm","compression":"gzip","bytes":11210254,"storedBytes":2878594,"sha256":"71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4"}]},{"id":"avc","package":"h264-mp4-encoder","version":"2.0.0","license":"MIT","homepage":"https://github.com/TrevorSundberg/h264-mp4-encoder","tarballSha256":"ec91d99dd90c7ccb8389aba59fed1006181aef40ab85b847b988eed9c437356c","locked":true,"assets":[{"key":"simd","path":"dist/simd.wasm","mime":"application/wasm","compression":"gzip","bytes":160037,"storedBytes":50591,"sha256":"e81e424d3ec1d06896fae8356e9bac0c87aa4fe6b023b269e317f4c29528691b"},{"key":"scalar","path":"dist/scalar.wasm","mime":"application/wasm","compression":"gzip","bytes":115485,"storedBytes":38581,"sha256":"c980b8043135d61df16fd42235032f52794cb01418ad1f2e998418e7bbe8ad28"}]},{"id":"inflate","package":"fflate","version":"0.8.4","license":"MIT","homepage":"https://github.com/101arrowz/fflate","tarballSha256":"fb742a2bbbd6a68afe814a60ae109e18433e2fee4a6a4980f3dec0141306c952","locked":true,"assets":[{"key":"main","path":"esm/browser.js","mime":"text/javascript","compression":"none","bytes":95397,"storedBytes":95397,"sha256":"5b481cfde32ce03ade6f88e8be3561ffacb56962ae4451da4506b0ed3a6c378c"}]},{"id":"fingerprint","package":"js-sha256","version":"1.1.0","license":"MIT","homepage":"https://github.com/emn178/js-sha256","tarballSha256":"480ee0c0b1c25b938979cba35ca613dfbef1f94b3c6feb3f543bf4464bd2f8e3","locked":true,"assets":[{"key":"main","path":"build/sha256.min.js","mime":"text/javascript","compression":"gzip","bytes":8388,"storedBytes":3341,"sha256":"792c87cfbc183908a9ac5f7d4d517bfa95b1fcf3011274efa7cfd0388ee473a4"}]},{"id":"spotlight","package":"spotlight-assets","version":"1.0.0","license":"Apache-2.0, MIT","homepage":"","tarballSha256":"","locked":true,"assets":[{"key":"nanodet","path":"vendor/nanodet.onnx","mime":"application/octet-stream","compression":"gzip","bytes":3800954,"storedBytes":3536651,"sha256":"4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186"},{"key":"yunet","path":"vendor/yunet.onnx","mime":"application/octet-stream","compression":"gzip","bytes":229738,"storedBytes":202145,"sha256":"ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0"},{"key":"sface","path":"vendor/sface.onnx","mime":"application/octet-stream","compression":"gzip","bytes":9890838,"storedBytes":7081115,"sha256":"f40114bfd75760db5207aef0ed61e1279de471e400f0115869ffdcaaf0f77d56"},{"key":"demo","path":"assets/kitty-live.mp4","mime":"video/mp4","compression":"none","bytes":726459,"storedBytes":726459,"sha256":"7a0cec09795874ab24537df0a1461b161312e613a7ebd4c02d1ebcf965d7ecac"},{"key":"poster","path":"assets/kitty-live.webp","mime":"image/webp","compression":"none","bytes":55986,"storedBytes":55986,"sha256":"fe33927150bd038c44bf3ab86633df67e3ce3e9a3fced007bcaac77c4989484e"}]}]};
       // Asset payloads are Base64 exactly once. The JSON bundle itself is embedded directly.
       const assetElement = document.getElementById('embeddedAssets');
       const assetBundle = JSON.parse(assetElement.textContent);
@@ -8314,9 +8314,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details><
         if (asset.compression !== 'gzip') throw new Error(`Unsupported embedded asset compression: ${asset.compression}`);
         let expanded;
         if (typeof DecompressionStream === 'function') {
-          const stream = new Blob([stored]).stream().pipeThrough(new DecompressionStream('gzip'));
-          expanded = new Uint8Array(await new Response(stream).arrayBuffer());
-        } else {
+          try {
+            const stream = new Blob([stored]).stream().pipeThrough(new DecompressionStream('gzip'));
+            expanded = new Uint8Array(await new Response(stream).arrayBuffer());
+          } catch { /* A document viewer may expose streams but reject gzip. */ }
+        }
+        if (!expanded) {
           // This bootstrap module is deliberately stored uncompressed.
           inflateModule ||= StandaloneAssets.importModule('inflate', 'main');
           expanded = (await inflateModule).gunzipSync(stored);
@@ -8559,7 +8562,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details><
     "replace": "編集を置き換える",
     "replaceBody": "読み込んだ編集で現在の内容を置き換えます。未保存の変更と書き出し結果は失われます。",
     "badFile": "動画を開けません。破損のないMP4、MOV、WebMを選んでください。",
-    "noDecoder": "この動画の形式を端末で再生できません。H.264のMP4か「サンプルで試す」でご確認ください。",
+    "noDecoder": "この動画の形式を再生できません。アプリ内で開いている場合はSafariやChromeで開き、端末で再生できるMP4をお試しください。",
     "decodeFailed": "映像を読み取れません。H.264のMP4か短い動画でお試しください。",
     "noEncoder": "この環境では選んだ解像度でH.264を作成できません。解像度を下げるか、別のブラウザでお試しください。",
     "encodeFailed": "書き出しが完了しませんでした。範囲を短くするか、解像度を下げてください。",
@@ -8758,7 +8761,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details><
     "replace": "Replace project",
     "replaceBody": "Loading this project replaces your current work. Unsaved edits and generated files will be lost.",
     "badFile": "Cannot open this file. Choose an intact MP4, MOV or WebM video.",
-    "noDecoder": "This device cannot play this video format. Try an H.264 MP4 or the built-in sample.",
+    "noDecoder": "This video format cannot be played here. If you’re using an in-app viewer, open Spotlight Video in Safari or Chrome and try an MP4 your device can play.",
     "decodeFailed": "A video frame could not be read. Try a shorter clip or H.264 MP4.",
     "noEncoder": "H.264 encoding is unavailable at this size. Lower the resolution or try a different browser.",
     "encodeFailed": "Export failed. Try a shorter selection or lower resolution.",
@@ -9555,7 +9558,8 @@ async function openMedia(file, signal, progress) {
     let preview,initial;
     if (typeof VideoDecoder==='function' && typeof VideoFrame==='function') {
       try {
-        if (await video.canDecode()) {
+        const config=await video.getDecoderConfig();
+        if (config && (await VideoDecoder.isConfigSupported(config)).supported) {
           preview=frameSink(media,small);
           initial=await readStill(preview,origin+frames[0]);
         }
@@ -9598,8 +9602,10 @@ function videoConfig(media,s) {
   return {width,height,bitrate,latencyMode:'quality',frameRate:clamp(media.fps,1,240)};
 }
 async function supportsMP4(media,s) {
-  if (typeof VideoEncoder==='function' && typeof VideoFrame==='function') {
-    try { if (await media.m.canEncodeVideo('avc',videoConfig(media,s))) return 'webcodecs'; }
+  const config=videoConfig(media,s);
+  if (typeof VideoEncoder==='function' && typeof VideoFrame==='function' &&
+      !media.unavailableEncoders?.has(JSON.stringify(config))) {
+    try { if (await media.m.canEncodeVideo('avc',config)) return 'webcodecs'; }
     catch { /* Probe the local encoder next. */ }
   }
   if (typeof document!=='undefined' && typeof WebAssembly==='object' && await localEncoderModule()) return 'software';
@@ -9709,7 +9715,17 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
   const camera=buildCamera(project,subject);
   const sink=frameSink(media,media,signal);
   const software=encoder==='software' ? await softwareVideo(m,canvas,config) : null;
-  const source=software?.source ?? new m.CanvasSource(canvas,{codec:'avc',bitrate:config.bitrate,latencyMode:config.latencyMode,keyFrameInterval:1});
+  let emitted=false,startupFailed=false;
+  const source=software?.source ?? new m.CanvasSource(canvas,{
+    codec:'avc',bitrate:config.bitrate,latencyMode:config.latencyMode,keyFrameInterval:1,
+    onEncodedPacket:()=>{ emitted=true; }
+  });
+  // Some phones advertise an encoder but reject its actual configuration.
+  // Limit the retry to video startup, before any compressed frame was emitted.
+  function videoError(error) {
+    startupFailed=!software && !emitted;
+    throw error;
+  }
   output.addVideoTrack(source);
   let sound;
   if (withAudio) {
@@ -9730,7 +9746,8 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
         const stamp=Math.max(t,span.a), next=Math.min(span.b,frameAfter(media,t));
         if (next<=stamp+EPS) continue;
         paint(canvas,frame.canvas,camera,stamp);
-        await (software || source).add(span.offset+stamp-span.a,next-stamp);
+        try { await (software || source).add(span.offset+stamp-span.a,next-stamp); }
+        catch (error) { videoError(error); }
         previous=t;
         count++;
         progress(clamp((span.offset+next-span.a)/duration)*.97,canvas);
@@ -9751,7 +9768,8 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
     abortIf(signal);
     await Promise.all([writeFrames(),sound ? writeAudio(media,spans,sound,signal) : null]);
     abortIf(signal);
-    await output.finalize();
+    try { await output.finalize(); }
+    catch (error) { videoError(error); }
     const blob=buffer.result();
     await checkMP4(m,blob,config,duration,count,withAudio);
     abortIf(signal);
@@ -9759,6 +9777,11 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
   } catch (error) {
     cancel();
     await cancelling;
+    if (startupFailed && typeof document!=='undefined') {
+      abortIf(signal);
+      (media.unavailableEncoders ??= new Set()).add(JSON.stringify(config));
+      return encodeSubject(media,project,subject,trial,signal,progress);
+    }
     throw error;
   } finally {
     signal.removeEventListener('abort',cancel);
@@ -11738,7 +11761,8 @@ function renderAvailability() {
     state.supported===null ? 'checking' : !state.supported ? 'noEncoder' : '';
   $('#exportIssue').hidden=!issue;
   setText('#exportIssue',issue ? tr(issue) : '');
-  const compatible=!!state.media.reader || state.supported==='software';
+  const compatible=!!state.media.reader || state.supported==='software' ||
+    state.media.unavailableEncoders?.has(JSON.stringify(config));
   $('#compatNote').hidden=!compatible;
   setText('#compatNote',compatible ? tr('compatMode') : '');
   $('#export').disabled=!!issue;
