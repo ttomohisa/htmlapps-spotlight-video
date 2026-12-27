@@ -1118,7 +1118,8 @@ function renderAvailability() {
     state.supported===null ? 'checking' : !state.supported ? 'noEncoder' : '';
   $('#exportIssue').hidden=!issue;
   setText('#exportIssue',issue ? tr(issue) : '');
-  const compatible=!!state.media.reader || state.supported==='software';
+  const compatible=!!state.media.reader || state.supported==='software' ||
+    state.media.unavailableEncoders?.has(JSON.stringify(config));
   $('#compatNote').hidden=!compatible;
   setText('#compatNote',compatible ? tr('compatMode') : '');
   $('#export').disabled=!!issue;

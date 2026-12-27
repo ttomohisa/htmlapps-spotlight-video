@@ -399,6 +399,49 @@ async function checkCompatibility(browser) {
     assert.deepEqual(errors,[]);
   } finally { await context.close(); }
 }
+// Some mobile viewers expose the APIs but reject them only when used.
+async function checkRestrictedViewer(browser) {
+  if (engine!=='chromium') return;
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,acceptDownloads:true,locale:'ja-JP'});
+  try {
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160));});
+    await context.route(/^https?:/,route=>{errors.push(route.request().url());return route.abort();});
+    await page.addInitScript(()=>{
+      const denied=()=>{ throw new DOMException('Unavailable here','NotSupportedError'); };
+      window.Worker=undefined;
+      window.DecompressionStream=class { constructor(){denied();} };
+      crypto.subtle.digest=async()=>denied();
+      VideoDecoder.isConfigSupported=async()=>denied();
+      VideoEncoder.isConfigSupported=async config=>({config,supported:true});
+      window.encodeAttempts=0;
+      VideoEncoder.prototype.configure=()=>{window.encodeAttempts++;denied();};
+    });
+    await page.goto(local('index.self-extract.html'),{timeout:60000});
+    await page.locator('#demoButton').waitFor({timeout:40000});
+    assert.ok(await openDemo(page));
+    await page.locator('#keyframe').tap();
+    await page.locator('.trim-details summary').tap();
+    await seek(page,2);await page.locator('#trimEnd').tap();
+    await page.locator(tab('exporting')).tap();
+    // The second encode should remember the failure. A different output
+    // resolution deserves its own chance to use the hardware codec.
+    for (const [quality,attempts] of [[720,1],[720,1],[1080,2]]) {
+      await page.locator('#quality').selectOption(String(quality));
+      await page.locator('#export').tap();await healthy(page);
+      const file=await download(page,page.locator('#downloadResult'));
+      const track=inspect(file.data);
+      assert.deepEqual([track.codec,track.width,track.frames],['avc1',quality,3]);
+      await page.locator('#closeResult').tap();
+      assert.equal(await page.evaluate(()=>window.encodeAttempts),attempts);
+      assert.ok(await page.locator('#compatNote').isVisible());
+    }
+    assert.deepEqual(errors,[]);
+    console.log(engine+' recovered after gzip, digest, decoder checks and encoder setup rejected');
+  } finally { await context.close(); }
+}
 (async()=>{
   const browser=await require('playwright')[engine].launch();
   try{
@@ -416,5 +459,6 @@ async function checkCompatibility(browser) {
     await checkCompressed(browser);
     await checkHosted(browser);
     await checkCompatibility(browser);
+    await checkRestrictedViewer(browser);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

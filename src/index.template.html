@@ -924,9 +924,12 @@
         if (asset.compression !== 'gzip') throw new Error(`Unsupported embedded asset compression: ${asset.compression}`);
         let expanded;
         if (typeof DecompressionStream === 'function') {
-          const stream = new Blob([stored]).stream().pipeThrough(new DecompressionStream('gzip'));
-          expanded = new Uint8Array(await new Response(stream).arrayBuffer());
-        } else {
+          try {
+            const stream = new Blob([stored]).stream().pipeThrough(new DecompressionStream('gzip'));
+            expanded = new Uint8Array(await new Response(stream).arrayBuffer());
+          } catch { /* A document viewer may expose streams but reject gzip. */ }
+        }
+        if (!expanded) {
           // This bootstrap module is deliberately stored uncompressed.
           inflateModule ||= StandaloneAssets.importModule('inflate', 'main');
           expanded = (await inflateModule).gunzipSync(stored);

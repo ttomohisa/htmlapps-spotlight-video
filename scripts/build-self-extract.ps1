@@ -191,8 +191,10 @@ $wrapper = @"
     // bootstrap copy is needed before that HTML can be opened.
     const expand = async (blob) => {
       if (typeof DecompressionStream === "function") {
-        const stream = blob.stream().pipeThrough(new DecompressionStream("gzip"));
-        return new Response(stream).text();
+        try {
+          const stream = blob.stream().pipeThrough(new DecompressionStream("gzip"));
+          return await new Response(stream).text();
+        } catch { /* Use the embedded inflater if this stream rejects gzip. */ }
       }
       const source = decodeBase64("$InflaterBase64");
       const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
@@ -256,6 +258,7 @@ $manifest = [ordered]@{
   }
   runtime = [ordered]@{
     decompressor = "DecompressionStream"
+    fallbackDecompressor = "fflate"
     networkRequired = $false
   }
 }

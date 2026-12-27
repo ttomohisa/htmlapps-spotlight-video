@@ -103,7 +103,8 @@ async function openMedia(file, signal, progress) {
     let preview,initial;
     if (typeof VideoDecoder==='function' && typeof VideoFrame==='function') {
       try {
-        if (await video.canDecode()) {
+        const config=await video.getDecoderConfig();
+        if (config && (await VideoDecoder.isConfigSupported(config)).supported) {
           preview=frameSink(media,small);
           initial=await readStill(preview,origin+frames[0]);
         }
@@ -146,8 +147,10 @@ function videoConfig(media,s) {
   return {width,height,bitrate,latencyMode:'quality',frameRate:clamp(media.fps,1,240)};
 }
 async function supportsMP4(media,s) {
-  if (typeof VideoEncoder==='function' && typeof VideoFrame==='function') {
-    try { if (await media.m.canEncodeVideo('avc',videoConfig(media,s))) return 'webcodecs'; }
+  const config=videoConfig(media,s);
+  if (typeof VideoEncoder==='function' && typeof VideoFrame==='function' &&
+      !media.unavailableEncoders?.has(JSON.stringify(config))) {
+    try { if (await media.m.canEncodeVideo('avc',config)) return 'webcodecs'; }
     catch { /* Probe the local encoder next. */ }
   }
   if (typeof document!=='undefined' && typeof WebAssembly==='object' && await localEncoderModule()) return 'software';
@@ -257,7 +260,17 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
   const camera=buildCamera(project,subject);
   const sink=frameSink(media,media,signal);
   const software=encoder==='software' ? await softwareVideo(m,canvas,config) : null;
-  const source=software?.source ?? new m.CanvasSource(canvas,{codec:'avc',bitrate:config.bitrate,latencyMode:config.latencyMode,keyFrameInterval:1});
+  let emitted=false,startupFailed=false;
+  const source=software?.source ?? new m.CanvasSource(canvas,{
+    codec:'avc',bitrate:config.bitrate,latencyMode:config.latencyMode,keyFrameInterval:1,
+    onEncodedPacket:()=>{ emitted=true; }
+  });
+  // Some phones advertise an encoder but reject its actual configuration.
+  // Limit the retry to video startup, before any compressed frame was emitted.
+  function videoError(error) {
+    startupFailed=!software && !emitted;
+    throw error;
+  }
   output.addVideoTrack(source);
   let sound;
   if (withAudio) {
@@ -278,7 +291,8 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
         const stamp=Math.max(t,span.a), next=Math.min(span.b,frameAfter(media,t));
         if (next<=stamp+EPS) continue;
         paint(canvas,frame.canvas,camera,stamp);
-        await (software || source).add(span.offset+stamp-span.a,next-stamp);
+        try { await (software || source).add(span.offset+stamp-span.a,next-stamp); }
+        catch (error) { videoError(error); }
         previous=t;
         count++;
         progress(clamp((span.offset+next-span.a)/duration)*.97,canvas);
@@ -299,7 +313,8 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
     abortIf(signal);
     await Promise.all([writeFrames(),sound ? writeAudio(media,spans,sound,signal) : null]);
     abortIf(signal);
-    await output.finalize();
+    try { await output.finalize(); }
+    catch (error) { videoError(error); }
     const blob=buffer.result();
     await checkMP4(m,blob,config,duration,count,withAudio);
     abortIf(signal);
@@ -307,6 +322,11 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
   } catch (error) {
     cancel();
     await cancelling;
+    if (startupFailed && typeof document!=='undefined') {
+      abortIf(signal);
+      (media.unavailableEncoders ??= new Set()).add(JSON.stringify(config));
+      return encodeSubject(media,project,subject,trial,signal,progress);
+    }
     throw error;
   } finally {
     signal.removeEventListener('abort',cancel);
