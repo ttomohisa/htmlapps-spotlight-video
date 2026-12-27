@@ -46,7 +46,8 @@ async function renderFile(media,project,subject,trial,signal,progress) {
   // WebKit's file: origin cannot reliably read a File cloned to a worker.
   // Keep the original File in the window on that platform.
   const localWebKit=location.protocol==='file:' && navigator.vendor==='Apple Computer, Inc.';
-  if (!localWebKit && typeof Worker==='function' && typeof OffscreenCanvas==='function') {
+  if (!media.reader && !localWebKit && typeof Worker==='function' && typeof OffscreenCanvas==='function'
+      && await supportsMP4(media,project.settings)==='webcodecs') {
     const library=await StandaloneAssets.bytesAsync('media','main');
     abortIf(signal);
     const url=URL.createObjectURL(new Blob([library,'\n;(',exportThread.toString(),')(',sharedEngine.toString(),',Mediabunny);'],{type:'text/javascript'}));

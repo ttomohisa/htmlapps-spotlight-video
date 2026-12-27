@@ -316,6 +316,89 @@ async function checkCompressed(browser){
     console.log(engine+' verified the self-extractor with touch and denied storage');
   } finally {await context.close();}
 }
+async function checkCompatibility(browser) {
+  // A mobile browser can provide native playback while withholding WebCodecs,
+  // gzip streams and Web Crypto from a locally opened document.
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,acceptDownloads:true,locale:'ja-JP'});
+  try {
+    const page=await context.newPage();
+    const external=[],errors=[];
+    page.on('request',r=>{if(/^https?:/i.test(r.url())) external.push(r.url());});
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(0,220));});
+    await context.route(/^https?:/,route=>route.abort());
+    await page.addInitScript(()=>{
+      for (const api of ['VideoDecoder','VideoFrame','VideoEncoder','DecompressionStream','Worker'])
+        Object.defineProperty(window,api,{configurable:true,value:undefined});
+      Object.defineProperty(crypto,'subtle',{configurable:true,value:undefined});
+      try { localStorage.setItem('spotlight-video:language','ko'); } catch {}
+    });
+    await page.goto(local('index.html'),{timeout:60000});
+    await page.locator('#demoButton').waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'),'ja');
+    assert.equal(await page.locator('body').getAttribute('data-phase'),'empty');
+    assert.ok(await page.locator('#warning').isHidden());
+    const opened=await openDemo(page);
+    if (!opened) {
+      // Windows WebKit ships without H.264. Only accept an error if the
+      // platform cannot play this MP4 even in an ordinary video element.
+      const canPlay=await page.evaluate(async()=>{
+        const v=document.createElement('video');
+        v.muted=true;v.playsInline=true;
+        v.src=StandaloneAssets.blobUrl('spotlight','demo');
+        try { await v.play();return true; } catch {return false;} finally { v.pause(); }
+      });
+      assert.equal(canPlay,false,'a playable native video must open');
+      assert.notEqual(engine,'chromium','Chromium must exercise the compatibility workflow');
+    } else {
+      const img=()=>page.locator('#sourceCanvas').evaluate(c=>c.toDataURL('image/jpeg',.2).slice(-4096));
+      const first=await img();
+      await seek(page,132);
+      assert.notEqual(await img(),first);
+      await seek(page,0);
+      assert.equal(await page.locator('#tracking').inputValue(),'auto');
+      const canvas=page.locator('#sourceCanvas');
+      await canvas.scrollIntoViewIfNeeded();
+      const r=await canvas.boundingBox();
+      await canvas.tap({position:{x:r.width*.5,y:r.height*.60}});
+      await healthy(page);
+      const saved=await getProject(page);
+      assert.equal(saved.object.settings.tracking,'patch','fall back when the AI worker cannot start');
+      const data=await fs.readFile(fixture);
+      const hash=require('node:crypto').createHash('sha256');
+      const length=Math.min(data.length,65536);
+      for(const ratio of [0,.25,.5,.75,1]) {
+        const at=Math.floor((data.length-length)*ratio);
+        hash.update(data.subarray(at,at+length));
+      }
+      assert.equal(saved.object.source.tag,hash.digest('hex'));
+      const path=saved.object.subjects[0].path;
+      assert.ok(path.length>=75);
+      assert.ok(Math.abs(path.find(p=>Math.abs(p.t-4.4)<.05).x-.267)<.09);
+      await page.locator(tab('exporting')).tap();
+      await page.locator('#quality').selectOption('720');
+      await page.locator('#compatNote').waitFor();
+      await page.locator('#trial').tap();
+      await healthy(page);
+      const file=await download(page,page.locator('#downloadResult'));
+      const track=inspect(file.data);
+      assert.deepEqual([track.codec,track.width,track.height,track.frames,track.audio],['avc1',720,1280,90,false]);
+      assert.ok(Math.abs(track.duration-3)<.001);
+      await page.locator('#closeResult').tap();
+      await page.locator(tab('framing')).tap();
+      await page.locator('#mask').tap();
+      await page.locator('#warning').waitFor();
+      assert.match(await page.locator('#warningText').textContent(),/ぼかし/);
+      assert.ok(!await page.locator('#mask').isChecked(),'do not claim a mask has been applied');
+      console.log(engine+' verified native frame reads, tracking and software MP4 export without WebCodecs');
+    }
+    await page.goto(local('index.self-extract.html'),{timeout:60000});
+    await page.locator('#demoButton').waitFor({timeout:40000});
+    assert.ok(await page.locator('#warning').isHidden());
+    assert.deepEqual(external,[]);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+}
 (async()=>{
   const browser=await require('playwright')[engine].launch();
   try{
@@ -332,5 +415,6 @@ async function checkCompressed(browser){
     }finally{await context.close();}
     await checkCompressed(browser);
     await checkHosted(browser);
+    await checkCompatibility(browser);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

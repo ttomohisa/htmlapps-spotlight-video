@@ -29,6 +29,21 @@
       "name": "NanoDet / SFace · Apache 2.0",
       "file": "licenses/apache-2.0.txt",
       "sha256": "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b"
+    },
+    {
+      "name": "h264-mp4-encoder · MIT, CC0",
+      "file": "licenses/avc.txt",
+      "sha256": "6d05653ea612348cb6ee6219602cf8ff1b5a9ba0600451745912db6ae38f3733"
+    },
+    {
+      "name": "fflate · MIT",
+      "file": "licenses/fflate.txt",
+      "sha256": "0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551"
+    },
+    {
+      "name": "js-sha256 · MIT",
+      "file": "licenses/sha256.txt",
+      "sha256": "a8f693b9c6ae60193e636191e924cbe00eb5812bb812b792475838238d733ba8"
     }
   ]
 }

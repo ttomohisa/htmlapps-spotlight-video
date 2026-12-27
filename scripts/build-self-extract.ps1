@@ -4,7 +4,8 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$OutputPath,
   [string]$AppName = "Standalone app",
-  [string]$AppNameJa = "Standalone app"
+  [string]$AppNameJa = "Standalone app",
+  [string]$InflaterBase64 = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -167,7 +168,7 @@ $wrapper = @"
       const detail = error instanceof Error ? error.name + ": " + error.message : String(error);
       document.getElementById("error").textContent =
         "\u5c55\u958b\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002\u5bfe\u5fdc\u30d6\u30e9\u30a6\u30b6\u30fc\u3067\u958b\u3044\u3066\u304f\u3060\u3055\u3044\u3002\n" +
-        "Failed to unpack the application. Open this file in a browser that supports DecompressionStream.\n\n" + detail;
+        "Failed to unpack the application. Try the standard HTML file in your browser.\n\n" + detail;
       console.error(error);
     };
 
@@ -186,15 +187,24 @@ $wrapper = @"
       return new Blob(byteChunks, { type: "application/gzip" });
     };
 
-    const unpack = async () => {
-      if (!("DecompressionStream" in window)) {
-        throw new Error("DecompressionStream is not supported by this browser.");
+    // The readable app carries the same module. The small independent
+    // bootstrap copy is needed before that HTML can be opened.
+    const expand = async (blob) => {
+      if (typeof DecompressionStream === "function") {
+        const stream = blob.stream().pipeThrough(new DecompressionStream("gzip"));
+        return new Response(stream).text();
       }
+      const source = decodeBase64("$InflaterBase64");
+      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      try {
+        const { gunzipSync } = await import(url);
+        return new TextDecoder().decode(gunzipSync(new Uint8Array(await blob.arrayBuffer())));
+      } finally { URL.revokeObjectURL(url); }
+    };
 
+    const unpack = async () => {
       const payload = document.getElementById("self-extract-payload").textContent;
-      const compressedBlob = decodeBase64(payload);
-      const decompressedStream = compressedBlob.stream().pipeThrough(new DecompressionStream("gzip"));
-      const html = await new Response(decompressedStream).text();
+      const html = await expand(decodeBase64(payload));
 
       if (!/^\s*<!doctype html>/i.test(html)) {
         throw new Error("The restored payload is not an HTML document.");

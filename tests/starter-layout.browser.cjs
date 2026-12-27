@@ -21,6 +21,8 @@ async function checkHelp(page,language){
   await page.keyboard.press('Enter');
   await help.waitFor({state:'visible',timeout:5000});
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden');
+  assert.equal(await help.locator('select, [data-bk-action=language]').count(),0);
+  assert.equal(await help.locator('.dialog-body > :first-child').getAttribute('data-i18n'),'helpBasicsTitle');
   assert.ok(await help.locator('[data-i18n="helpPrivacyBody"]').isVisible());
   assert.equal(await page.locator('main [data-i18n="buildInfo"]').count(),0);
   const about=help.locator('.dialog-body > details.help-build-info:last-child');
@@ -161,8 +163,7 @@ async function checkOverviewSwitch(page){
   assert.ok(Math.abs(landscape.width-.63*landscape.imageWidth)<1);
   assert.ok(Math.abs(2*landscape.y+landscape.height-landscape.imageHeight)<1);
 }
-async function table(page,available){
-  if(!available) return;
+async function table(page){
   await page.locator('#demoButton').click();
   await page.waitForFunction(()=>['ready','error'].includes(document.body.dataset.phase));
   if(await page.locator('#warning').isVisible()){
@@ -220,16 +221,12 @@ async function table(page,available){
       await page.locator('#chooseVideo').waitFor({timeout:40000});
       await checkShell(page);
       assert.equal(await page.locator('#appBrandIcon').getAttribute('src'),await page.locator('link[rel=icon]').getAttribute('href'));
+      const canonical=fs.readFileSync(path.resolve(__dirname,'../assets/favicon.svg')).toString('base64');
+      assert.equal(await page.locator('#appBrandIcon').getAttribute('src'),'data:image/svg+xml;base64,'+canonical);
       for(const [width,height] of sizes) await checkWidth(page,width,height);
       if(variant==='index.html') {
         await checkClipboard(page);
-        await page.locator('#helpButton').click();
-        await page.locator('#languages').selectOption('ko');
-        assert.equal(await page.locator('html').getAttribute('lang'),'ko');
-        assert.equal(await page.locator('#helpTitle').textContent(),'사용 방법 및 주의 사항');
-        await page.locator('#languages').selectOption('ja');
-        await page.locator('#closeHelpButton').click();
-        await table(page,await page.evaluate(()=>!!window.VideoDecoder));
+        await table(page);
       }
       console.log('Verified Spotlight Video layout and Help in '+engine+' / '+variant);
     }

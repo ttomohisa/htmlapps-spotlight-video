@@ -31,7 +31,9 @@ For additional media coverage, install FFmpeg 7 with libx264 and FFprobe and run
 
 The development environment used Linux, Node.js 24.22.3, PowerShell 7.4.19 and Playwright 1.58.2 with Chromium 145, Firefox 146 and WebKit 26.0. Browser tests use simulated viewports, mouse, keyboard and touch events. WebKit here is the Linux build.
 
-- Direct local file access for both HTML variants. Japanese and English layout and Help, Korean selection, manual and automatic clipboard paths, scrolling to the license text, matching icons, footer and focus restoration. Widths include 320, 390, 820, 821 and 1360 CSS pixels and 740 × 360 landscape.
+- Direct local file access for both HTML variants. Japanese and English layout and Help, manual and automatic clipboard paths, scrolling to the license text, matching icons, footer and focus restoration. Widths include 320, 390, 820, 821 and 1360 CSS pixels and 740 × 360 landscape.
+- Check that Help opens directly at the instructions and that only the header switches language. A saved, unsupported language must open in Japanese by default.
+- At 390 × 844, remove VideoDecoder, VideoFrame, VideoEncoder, DecompressionStream, Web Crypto's digest service and Worker before loading. Exercise native frame reads, subject tracking, source hashing against Node's SHA-256 result, the offline H.264 encoder and the self-extracting bootstrap. An engine without native H.264 playback must show format guidance after selection. Chromium must complete the export.
 - Switch a hidden phone preview back into view. Measure the overview target immediately, before a resize notification, including a ratio change while hidden. The target must match the fitted video and exclude the letterbox area.
 - Real H.264 sample read, playback, frame steps, tracking through crossings, manual correction, review, jump, absence cut, undo, redo, cancellation, batch export, replacing a source, mismatched project rejection, project restore and denied storage.
 - Saved files checked by a separate MP4 box reader. A three-second 720 × 720 trial has 90 AVC frames. Batch export ending on zero-based frame 12 produces two 13-frame files with different names. The tests check a user-edited filename and native playback metadata where supported.
@@ -50,6 +52,7 @@ Local exploratory runs used the actual Chromium editor and separately inspected 
 | Same variable-rate input, cancelled during the second subject | The completed first video remained downloadable with 200 frames and 8 s of AAC |
 | 90-degree MOV rotation tag, 960 × 540 encoded | 540 × 960 displayed, 720 × 1280 export, 240 frames and AAC |
 | Variable-rate portrait MOV, first 100 frames with 12 removed | 88 frames, 4.266667 s of video, 4.272000 s of AAC |
+| H.264 and AAC with video and audio WebCodecs disabled in Chromium, 390 × 844 | Both the 200-frame batch cancellation and the 88-frame portrait MOV edit produced the same counts and track durations as normal mode. FFmpeg decoded the downloads. |
 | Audio test with a trimmed range and three cuts | 134 frames, 4.466667 s of video and 4.457333 s of AAC |
 | Two-second VP9 and Opus WebM without an AAC encoder | Warned and required explicit audio opt-out, then exported 60 silent AVC frames |
 | 18,000-frame H.264 and AAC file, seek to frame index 13,453 and trim | 30 frames, 1 s, 720 × 1280 with AAC |

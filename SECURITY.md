@@ -13,6 +13,8 @@ Security fixes target the latest Spotlight Video on the default branch. Report s
 
 ## Trust boundary
 
+The compatibility path plays the selected local Blob in a separate muted video element and reads frames using a canvas. The bundled software encoder and local gzip and SHA-256 libraries do not require a network connection. A browser lacking AI support can fall back to tracking patterns. This fallback never disables an active face mask.
+
 Use builds from the repository or verify the matching release checksums. A modified HTML file can execute arbitrary scripts. The application requires inline scripts and local blob workers, and WebAssembly compilation is explicitly allowed. Runtime code comes from the build and pinned assets. Editing data is parsed as JSON, mapped to known fields and ranges and rendered as text. Source-bound projects over 128 MiB are rejected. Use trusted inputs and a current browser. Media decoding and very large files can still exhaust resources.
 
 Builds access the npm registry when the dependency cache is cold. Tarballs, repository models, sample assets and bundled licenses have pinned hashes. See [third-party notices](THIRD_PARTY_NOTICES.md) and [the build design](docs/ARCHITECTURE.md). Preview and release automation are independent of the app's runtime.

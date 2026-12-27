@@ -23,7 +23,7 @@ Turn a wide shot of a rehearsal, performance or game into an MP4 with a moving c
 4. In **Framing**, choose the layout, aspect ratio and zoom. On phones, switch between **Original** and **Preview**. You can correct a position directly on the full view in Preview. Check the number of source pixels in the close-up.
 5. In **Export**, name the file, choose the quality and **Try first 3 seconds**. Select **Create MP4**, review the completed video and choose **Save MP4**. With **All separately**, save each completed video individually.
 
-**Save project** downloads a `.spotlight.json` file. To continue, choose the same original video and use **Open project**. Download completed MP4s before making further edits, which clear previous results. Open **?** for controls and notes in English, Japanese or Korean.
+**Save project** downloads a `.spotlight.json` file. To continue, choose the same original video and use **Open project**. Download completed MP4s before making further edits, which clear previous results. Open **?** for controls and notes in English or Japanese.
 
 ## Privacy
 
@@ -33,7 +33,7 @@ The browser stores language and settings and may keep a temporary edit in this t
 
 ## Browser support
 
-Use a current desktop or phone browser. Start with an H.264 MP4 in desktop Chrome or Edge. MP4, MOV and WebM input, H.264 MP4 output and audio support depend on the codecs available to WebCodecs on the device. Tracking uses WebAssembly. See [tested environments](docs/VALIDATION.md).
+Use a current desktop or phone browser. Start with an H.264 MP4 your device can play. The app opens MP4, MOV and WebM and writes H.264 MP4. Without WebCodecs it can read frames using the browser's video player and encode with the bundled WebAssembly module. If **Export** indicates compatibility mode, try a three-second 720p export first. Seek accuracy, processing time, codecs and audio support vary by device. See [tested environments](docs/VALIDATION.md).
 
 ## Limitations
 

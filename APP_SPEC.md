@@ -4,9 +4,10 @@ Create a close-up and an optional synchronized view of the whole performance fro
 
 ## Product scope
 
-- A single light-theme HTML file contains the app, three interface languages, models, runtime, Help, licenses and original silent example. The editor runs without an account, server, external font, tracking, runtime CDN, watermark, subscription or imposed video duration limit.
+- A single light-theme HTML file contains the app, Japanese and English, models, runtime, Help, licenses and original silent example. The editor runs without an account, server, external font, tracking, runtime CDN, watermark, subscription or imposed video duration limit.
 - Desktop shows the original beside the output preview. At 820 CSS px and below, use an original/preview switch and three bottom destinations for subject, framing and export. Keep transport and timeline next to the visible image. Offer a phone file picker fallback, desktop drop zone, visible keyboard focus, reduced motion, undo and accessible dialogs.
-- Input is one MP4, MOV or WebM at a time, subject to the browser's codecs. Prefer H.264 MP4 with AAC. Use the primary video and audio tracks. Detect unsupported input before opening the editor. The browser must provide WebCodecs and decompression. Automatic tracking needs WebAssembly SIMD and a worker. Opening in an embedded file viewer may fail.
+- Input is one MP4, MOV or WebM at a time, subject to the browser's codecs. Prefer H.264 MP4 with AAC. Use the primary video and audio tracks. Try WebCodecs and then native video playback before rejecting the actual file. Support loading embedded assets and checking the original even without DecompressionStream or Web Crypto. Automatic person tracking needs WebAssembly SIMD and a worker. Embedded viewers can block scripts.
+- Put the EN/JA switch only in the header. Ignore unsupported saved languages. Start Help with basic operations. Use the same green-and-white video and subject SVG for the app, favicon and self-extractor.
 
 ## Editing contract
 
@@ -22,6 +23,7 @@ Create a close-up and an optional synchronized view of the whole performance fro
 
 - Let the user edit the name and sanitize path separators, unsafe characters, device names, excessive length and extensions. Use a separate test suffix and distinguish batch entries even for duplicate names.
 - Write H.264 MP4 using 720, 1080, 1440 or 2160 pixels on the shorter edge. Select standard or high bitrate. Check encoder support for the actual dimensions and rate. Offer a trial of the first three retained seconds and a separate full export.
+- When H.264 encoding through WebCodecs is unavailable, use the bundled WebAssembly encoder with the same MP4 muxer and timing checks. Indicate compatibility mode on the Export tab. Do not depend on live screen recording.
 - Use original-resolution decoded frames for output. Preserve presentation timing. Copy compatible AAC packets with boundary rounding, or transcode supported audio to AAC. If audio cannot be saved, require explicit silent export. Playback mute and export audio are independent.
 - Only offer verified MP4s. Open a single result for replay and download. For a batch, list separate downloads, distinguish failures and retain completed files if a later export is cancelled. Revoke obsolete URLs after edits and source changes.
 - Processing is local and cancellable. Use a separate rendering worker where available, with a window fallback and best-effort screen wake lock. Suspension or process eviction may interrupt work. A restored edit can restart an export. Incomplete encodes cannot be resumed.

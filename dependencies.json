@@ -51,6 +51,66 @@
           "compression": "gzip"
         }
       ]
+    },
+    {
+      "id": "avc",
+      "package": "h264-mp4-encoder",
+      "version": "2.0.0",
+      "license": "MIT",
+      "homepage": "https://github.com/TrevorSundberg/h264-mp4-encoder",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "simd",
+          "path": "dist/simd.wasm",
+          "mime": "application/wasm",
+          "compression": "gzip"
+        },
+        {
+          "key": "scalar",
+          "path": "dist/scalar.wasm",
+          "mime": "application/wasm",
+          "compression": "gzip"
+        }
+      ]
+    },
+    {
+      "id": "inflate",
+      "package": "fflate",
+      "version": "0.8.4",
+      "license": "MIT",
+      "homepage": "https://github.com/101arrowz/fflate",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "esm/browser.js",
+          "mime": "text/javascript",
+          "compression": "none"
+        }
+      ]
+    },
+    {
+      "id": "fingerprint",
+      "package": "js-sha256",
+      "version": "1.1.0",
+      "license": "MIT",
+      "homepage": "https://github.com/emn178/js-sha256",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "build/sha256.min.js",
+          "mime": "text/javascript",
+          "compression": "gzip"
+        }
+      ]
     }
   ]
 }

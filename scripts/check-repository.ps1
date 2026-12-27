@@ -15,6 +15,7 @@ $required = @(
   "assets\kitty-live.webp",
   "vendor\assets.json",
   "src\geometry.js",
+  "src\compatibility.js",
   "src\engine.js",
   "src\project.js",
   "src\media.js",

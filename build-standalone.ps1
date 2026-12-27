@@ -428,7 +428,7 @@ $partials = [ordered]@{
   '/* SPOTLIGHT CSS */' = @('spotlight.css')
   '/* SPOTLIGHT TRANSLATIONS */' = @('translations.js')
   '/* SPOTLIGHT LOGIC */' = @('engine.js', 'project.js', 'tracker.js', 'export-worker.js', 'app.js')
-  '/* SPOTLIGHT CORE */' = @('geometry.js', 'media.js')
+  '/* SPOTLIGHT CORE */' = @('geometry.js', 'compatibility.js', 'media.js')
 }
 foreach ($marker in $partials.Keys) {
   if (!$template.Contains($marker)) { throw "Missing source marker $marker" }
@@ -508,7 +508,8 @@ if (-not $SkipSelfExtract -and ($appConfig.build.PSObject.Properties.Name -conta
       -InputPath $OutputPath `
       -OutputPath $selfExtractOutputPath `
       -AppName ([string]$appConfig.name) `
-      -AppNameJa ([string]$appConfig.nameJa)
+      -AppNameJa ([string]$appConfig.nameJa) `
+      -InflaterBase64 ([string]$assetBundle.dependencies["inflate"].assets["main"].base64)
   }
 }
 

@@ -13,6 +13,29 @@ https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
 The standalone build omits external source map directives. No library logic
 is changed. See licenses/mediabunny.txt.
 
+## h264-mp4-encoder 2.0.0
+
+Copyright (c) 2020 Trevor Sundberg. MIT License.
+https://github.com/TrevorSundberg/h264-mp4-encoder
+The two unmodified WebAssembly binaries in the npm distribution contain
+minih264 and runtime code. See licenses/avc.txt for the MIT and CC0 terms,
+component sources and patent note. Spotlight Video calls the encoder
+directly and passes the encoded samples to Mediabunny for MP4 packaging.
+
+## fflate 0.8.4
+
+Copyright (c) 2026 Arjun Barrett. MIT License.
+https://github.com/101arrowz/fflate
+The unmodified browser ES module expands embedded gzip data on browsers
+without DecompressionStream. See licenses/fflate.txt.
+
+## js-sha256 1.1.0
+
+Copyright (c) 2014-2026 Chen, Yi-Cyuan. MIT License.
+https://github.com/emn178/js-sha256
+The minified npm build is wrapped in a private module at runtime when
+Web Crypto is unavailable. See licenses/sha256.txt.
+
 ## ONNX Runtime Web 1.22.0
 
 Copyright (c) Microsoft Corporation. MIT License.

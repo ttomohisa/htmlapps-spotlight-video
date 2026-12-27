@@ -5,7 +5,7 @@ const path=require('node:path');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../src',name+'.js'),'utf8');
-const core=read('engine').replace('/* SPOTLIGHT CORE */',read('geometry')+'\n'+read('media'));
+const core=read('engine').replace('/* SPOTLIGHT CORE */',['geometry','compatibility','media'].map(read).join('\n'));
 const context=vm.createContext({APP_CONFIG:{slug:'spotlight-video'},readStorage:()=>null});
 const expression=(code)=>vm.runInContext(code,context);
 expression(core+'\n'+read('project')+'\n'+read('tracker')+'\n'+read('export-worker'));

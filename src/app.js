@@ -317,7 +317,6 @@ poster.onload=()=>{
   paintResult($('#demoOutput'),c,buildCamera(p,sub),0);
 };
 poster.src=StandaloneAssets.blobUrl('spotlight','poster');
-if (!window.VideoDecoder || !window.DecompressionStream) warn('noCodecs');
 
 // Both views always use the same decoded frame. CSS size and canvas backing
 // size may differ, including on a high-DPI phone.
@@ -456,7 +455,7 @@ async function filmstrip(media,generation) {
   canvasSize(canvas,Math.round(screenWidth*2),Math.round(screenHeight*2));
   const w=canvas.width/count,h=canvas.height;
   const s=fitDimensions(media.w,media.h,212);
-  const sink=new media.m.CanvasSink(media.video,{width:s.w,height:s.h,fit:'fill',poolSize:2});
+  const sink=frameSink(media,s);
   const times=Array.from({length:count},(_,i)=>media.origin+media.duration*(i+.45)/count);
   let i=0;
   try {
@@ -729,7 +728,7 @@ function subjectThumb(subject) {
   drawAvatar(thumb,state.picture,anchor);
   if (Math.abs(anchor.t-state.t)>EPS) {
     const s=fitDimensions(media.w,media.h,440);
-    const sink=new media.m.CanvasSink(media.video,{width:s.w,height:s.h,fit:'fill',poolSize:1});
+    const sink=frameSink(media,s,undefined,1);
     readStill(sink,media.origin+anchor.t).then(frame=>{
       if (generation===state.generation && frame) drawAvatar(thumb,frame.canvas,anchor);
     }).catch(()=>{});
@@ -981,13 +980,24 @@ async function runAnalysis(mode,local) {
   if (mode==='track' && !sub.anchors.length) return false;
   const range=mode==='track' ? trackingRange(p,sub,state.t,local) : {a:0,b:media.duration,anchor:null};
   const jobName=mode==='track' ? 'analysing' : mode==='mask' ? 'analysingFaces' : 'analysingMotion';
-  let report;
+  let report,usedPattern=false;
   const ok=await runJob(jobName,'trackingFailed',async(signal,progress,valid)=>{
-    report=await analyse(media,p,sub,range,mode,signal,(k,t,point,frame)=>{
+    const run=edit=>analyse(media,edit,sub,range,mode,signal,(k,t,point,frame)=>{
       progress(k,clock(t,true)+' / '+clock(media.duration),frame,point);
     });
+    let edit=p;
+    try { report=await run(edit); }
+    catch (error) {
+      valid();
+      // Never remove a requested privacy mask to make analysis succeed.
+      if (error.message!=='aiFailed' || mode!=='track' || p.settings.tracking!=='auto' || p.settings.mask) throw error;
+      edit={...p,settings:{...p.settings,tracking:'patch'}};
+      usedPattern=true;
+      setText('#progressTitle',tr('patternAnalysis'));
+      report=await run(edit);
+    }
     valid();
-    let next=commitAnalysis(p,sub,report,range);
+    let next=commitAnalysis(edit,sub,report,range);
     if (mode==='mask') next={...next,settings:{...next.settings,mask:true}};
     applyEdit(next);
   });
@@ -995,7 +1005,8 @@ async function runAnalysis(mode,local) {
   const n=state.reviews.length;
   const message=mode==='track' ? tr(n?'checkTracking':'finishedTracking',{n}) : mode==='mask'
     ? tr('faceCount',{n:report.faces.filter(item=>item.boxes.length).length,total:report.faces.length}) : tr('motionDone');
-  showToast(message,{tone:'success'});
+  if (usedPattern) showToast(tr('patternFallback'),{duration:6000});
+  else showToast(message,{tone:'success'});
   return true;
 }
 $('#track').onclick=()=>runAnalysis('track',!!active().path.length);
@@ -1107,6 +1118,9 @@ function renderAvailability() {
     state.supported===null ? 'checking' : !state.supported ? 'noEncoder' : '';
   $('#exportIssue').hidden=!issue;
   setText('#exportIssue',issue ? tr(issue) : '');
+  const compatible=!!state.media.reader || state.supported==='software';
+  $('#compatNote').hidden=!compatible;
+  setText('#compatNote',compatible ? tr('compatMode') : '');
   $('#export').disabled=!!issue;
   $('#trial').disabled=!!issue;
   setText('#export span',state.batch ? tr('makeBatch',{n:subjects.length}) : tr('makeVideo'));
@@ -1266,14 +1280,7 @@ function refresh() {
   $('#saveProject').disabled=!active().anchors.length && !state.dirty && !state.project.subjects.some(s=>s.anchors.length);
   syncTransport();syncControls();displaySubjects();drawTimeline();renderExportOptions();renderResults();updateFrame();
 }
-$('#languages').onchange=e=>{
-  language=e.target.value;
-  writeStorage(storageKeys.language,language);
-  applyLanguage();
-};
-$('#languages').value=language;
 document.addEventListener('app:languagechange',()=>{
-  $('#languages').value=language;
   if (state.warning) setText('#warningText',tr(state.warning));
   AppToast.dismiss();refresh();
 });

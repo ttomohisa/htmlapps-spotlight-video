@@ -7,12 +7,13 @@
 | File | Responsibility |
 | --- | --- |
 | `src/spotlight.css` | Light desktop editor, single-view phone editor, fixed mobile tabs, reduced motion and expanded view |
-| `src/translations.js` | Japanese, English and Korean labels, notes, errors, plural counts and keyboard help |
+| `src/translations.js` | Japanese and English labels, notes, errors, plural counts and keyboard help |
 | `src/app.js` | DOM bindings, source lifetime, seek and playback, operations, editing, preferences and downloads |
 | `src/project.js` | Immutable snapshots, portable edit validation, intervals, history and naming |
 | `src/engine.js` | One factory containing the geometry and media code, also serialized into the export worker |
 | `src/geometry.js` | Time-based camera, source-to-view transforms, stabilization, masks, overview and crop renderer |
 | `src/media.js` | Container reading, packet timestamps, playback stills, WebCodecs encoder, audio and MP4 verification |
+| `src/compatibility.js` | Native video seeks and the optional WebAssembly H.264 packet encoder |
 | `src/tracker.js` | Sampling, appearance matching, neural inference, confidence, camera motion and worker lifecycle |
 | `src/export-worker.js` | Offscreen rendering and encoding, progress thumbnails and window fallback |
 
@@ -32,11 +33,15 @@ All edits are seconds relative to the first video presentation time. Frame stepp
 
 The preview uses one decoded picture for both views. Seek requests are coalesced, and generation and serial checks reject late stills. Playback prefers native audio and video with a video frame callback and falls back to paced silent decoded canvases if needed. The strip uses a bounded set of centre crops. It is resampled after substantial size changes.
 
+If WebCodecs cannot decode the selected stream or read its first frame, try the local Blob with a separate, muted HTML video element. All consumers of that element share a seek queue so a thumbnail cannot move the playhead or capture an export frame. Select a point inside each indexed sample and wait for the browser to complete the seek. Native playback applies display rotation. Device seek precision varies and inter-frame decoding can make this path slower. Closing a file aborts pending reads and frees both players.
+
 ## Analysis
 
 Sample displayed frames at approximately 10 Hz plus manual anchors and jumps. Analyse forward from the chosen anchor. For earlier footage, decode small groups in forward order and send them to the worker in reverse order. Only one frame is in flight to the worker at a time. The worker is terminated after completion, error or cancellation.
 
 Automatic mode uses NanoDet person candidates, patch motion, colour and pattern information. YuNet detects faces. SFace can compare a sufficiently large face with the selected subject during ambiguous matches. Pattern-only mode skips person and identity models. Face blur can request a separate detection pass. Descriptors are never returned to the controller. Stored detections are rectangles with times. A block-motion estimate separates rapid camera movement from the background pan.
+
+If person inference fails while masking is disabled, retry the selected range using the pattern tracker and report the change. Pattern and motion processing can run cooperatively on the page if a worker cannot start. Requests for face blurring require the detector. A failed analysis never turns off a selected mask.
 
 The camera bridges brief uncertain sections but preserves the original confidence for the review list. Manual anchors constrain the path. Retracking replaces only the interval between neighbouring anchors or trim limits. A scene jump breaks smoothing and interpolation. A symmetric window sets the response speed. Framing lock uses a safe zone to reduce camera motion. Stabilization both moves the crop and reserves an edge margin. Detection and tracking are fallible. Low-confidence or absent subjects do not receive a face exemption.
 
@@ -46,8 +51,12 @@ A single renderer powers interactive previews, progress thumbnails and source-re
 
 Exports use an OffscreenCanvas worker if supported. WebKit on a file URL uses the original File in the page because cloned files can fail inside a worker. A wake lock is requested where available. Browsers can still suspend or terminate a tab. Cancellation terminates an export worker or cancels the active in-page output.
 
-Mediabunny drives H.264 via WebCodecs. Frames follow original presentation times, including variable durations. Compatible AAC packets are selected by centre time, rebased per kept interval and copied. Other supported audio can be decoded, trimmed and encoded as AAC. An unsupported audio plan requires explicitly turning off audio. A seekable stream target stores two-MiB Blob chunks, including MP4 header patches. The completed Blob is reopened to check displayed dimensions, duration, packet count and the expected audio track. The user chooses when to download it. Long projects, encoder queues and finished Blobs still consume resources.
+Mediabunny drives H.264 via WebCodecs where supported. Otherwise the app loads a pinned local h264-mp4-encoder WebAssembly module (SIMD or scalar) in the window. It supplies RGBA frames to its native encoder, constructs an AVC configuration record from the SPS and PPS and hands each encoded packet to Mediabunny. Frames follow the same original presentation times and variable durations on both paths. The phone remains responsive to cancellation between frames.
+
+Compatible AAC packets are selected by centre time, rebased per kept interval and copied. Other supported audio can be decoded, trimmed and encoded as AAC. An unsupported audio plan requires explicitly turning off audio. A seekable stream target stores two-MiB Blob chunks, including MP4 header patches. The completed Blob is reopened to check displayed dimensions, duration, packet count and the expected audio track. The user chooses when to download it. Long projects, encoder queues and finished Blobs still consume resources.
 
 ## Distribution and trust
+
+Browsers without DecompressionStream use the uncompressed embedded fflate module. The self-extracting bootstrap includes its own copy to open the application. If Web Crypto is unavailable, a scoped js-sha256 module calculates the same sampled file identifier so edits can be reopened across environments.
 
 The builder verifies npm tarballs against `dependencies.lock.json`, local assets against `vendor/assets.json` and license texts against `src/app-info.json`. It emits the readable HTML, an identical root copy and a gzip self-extractor. The extractor stores the Base64 payload in an inert HTML element to avoid parsing a multi-megabyte script in WebKit. Both variants carry the canonical favicon, build information, source link and licenses. The build rejects an HTML above 25 MiB. The app uses a CSP with `connect-src 'none'`, inline scripts and local blobs for workers and media, plus WebAssembly compilation. See [privacy and safety](../SECURITY.md) and [verification](VALIDATION.md).

@@ -3,7 +3,6 @@ function abortIf(signal) {
 }
 let mediaLibrary;
 function library() {
-  if (!window.VideoDecoder || !window.VideoFrame || !window.DecompressionStream) throw Error('noCodecs');
   // Wrap the classic build as an ES module to keep its name private.
   return mediaLibrary ||= (async()=>{
     const source=await StandaloneAssets.bytesAsync('media','main');
@@ -26,9 +25,21 @@ async function sourceTag(file) {
     return file.slice(a,a+part);
   });
   const bytes = await new Blob(pieces).arrayBuffer();
-  if (!globalThis.crypto?.subtle) throw Error('noCodecs');
-  const hash = await crypto.subtle.digest('SHA-256',bytes);
-  return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+  try {
+    if (globalThis.crypto?.subtle) {
+      const hash = await crypto.subtle.digest('SHA-256',bytes);
+      return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+    }
+  } catch { /* The API can exist but reject calls from a file viewer. */ }
+  // Some local document viewers withhold Web Crypto. Keep project identity
+  // byte-for-byte portable to secure contexts and avoid new window globals.
+  const script=await StandaloneAssets.bytesAsync('fingerprint','main');
+  const url=URL.createObjectURL(new Blob([
+    'const globalThis={},module={exports:{}},exports=module.exports;\n',
+    script,'\nexport default module.exports;'
+  ],{type:'text/javascript'}));
+  try { return (await import(url)).default(bytes); }
+  finally { URL.revokeObjectURL(url); }
 }
 async function audioPlan(m,audio) {
   if (!audio) return 'silent';
@@ -53,8 +64,9 @@ async function openMedia(file, signal, progress) {
   if (!file || file.size < 12) throw Error('badFile');
   const m = await library();
   const input = new m.Input({ formats:[m.MP4,m.QTFF,m.WEBM], source:new m.BlobSource(file,{maxCacheSize:16*1024*1024}) });
-  let url, player;
+  let url, player, reader;
   const dispose = () => {
+    reader?.dispose();
     if (player) { player.pause();player.removeAttribute('src');player.load(); }
     if (url) URL.revokeObjectURL(url);
     input.dispose();
@@ -63,7 +75,6 @@ async function openMedia(file, signal, progress) {
     const video = await input.getPrimaryVideoTrack();
     abortIf(signal);
     if (!video) throw Error('badFile');
-    if (!await video.canDecode()) throw Error('noDecoder');
     const [w,h,origin,finish,audio,tag,rotation] = await Promise.all([
       video.getDisplayWidth(),video.getDisplayHeight(),video.getFirstTimestamp(),
       video.computeDuration(),input.getPrimaryAudioTrack(),sourceTag(file),video.getRotation()
@@ -86,19 +97,32 @@ async function openMedia(file, signal, progress) {
     const frames = Array.from(new Set(stamps)).sort((a,b)=>a-b);
     if (!frames.length) throw Error('badFile');
     const small = fitDimensions(w,h,1600);
-    const preview = new m.CanvasSink(video,{width:small.w,height:small.h,fit:'fill',poolSize:2});
-    const initial = await readStill(preview,origin+frames[0]);
+    const fps=frames.length/duration;
+    const identity = { w,h,size:file.size,tag,frames:frames.length };
+    const media={ m,input,video,audio,origin,duration,file,w,h,identity,rotation,fps,frames,dispose };
+    let preview,initial;
+    if (typeof VideoDecoder==='function' && typeof VideoFrame==='function') {
+      try {
+        if (await video.canDecode()) {
+          preview=frameSink(media,small);
+          initial=await readStill(preview,origin+frames[0]);
+        }
+      } catch { /* Native playback may support more codecs than WebCodecs. */ }
+    }
+    abortIf(signal);
+    url=URL.createObjectURL(file);
+    if (!initial) {
+      reader=media.reader=nativeReader(url);
+      preview=frameSink(media,small,signal);
+      initial=await readStill(preview,origin+frames[0]);
+    }
     if (!initial) throw Error('decodeFailed');
     const plan = await audioPlan(m,audio);
     abortIf(signal);
     player = document.createElement('video');
-    player.preload='auto';player.playsInline=true;player.muted=true;
-    url=URL.createObjectURL(file);
+    player.preload=reader?'metadata':'auto';player.playsInline=true;player.muted=true;
     player.src=url;
-    const fps=frames.length/duration;
-    const identity = { w,h,size:file.size,tag,frames:frames.length };
-    return { m,input,video,audio,plan,origin,duration,file,w,h,identity,rotation,fps,frames,
-      player,dispose,preview,initial:initial.canvas };
+    return {...media,plan,player,preview,initial:initial.canvas};
   } catch (error) {
     dispose();throw error;
   }
@@ -122,9 +146,12 @@ function videoConfig(media,s) {
   return {width,height,bitrate,latencyMode:'quality',frameRate:clamp(media.fps,1,240)};
 }
 async function supportsMP4(media,s) {
-  if (!globalThis.VideoEncoder) return false;
-  try { return await media.m.canEncodeVideo('avc',videoConfig(media,s)); }
-  catch { return false; }
+  if (typeof VideoEncoder==='function' && typeof VideoFrame==='function') {
+    try { if (await media.m.canEncodeVideo('avc',videoConfig(media,s))) return 'webcodecs'; }
+    catch { /* Probe the local encoder next. */ }
+  }
+  if (typeof document!=='undefined' && typeof WebAssembly==='object' && await localEncoderModule()) return 'software';
+  return false;
 }
 const spanDuration = spans => spans.reduce((d,s)=>d+s.b-s.a,0);
 // Store completed chunks as Blobs. Ordinary MP4 writers seek to patch
@@ -218,8 +245,9 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
   const spans=keptSpans(subject,project.start,project.end,trial ? 3 : Infinity);
   const duration=spanDuration(spans);
   if (!spans.length) throw Error('allCut');
-  const {m,video,origin}=media;
-  if (!await supportsMP4(media,s)) throw Error('noEncoder');
+  const {m,origin}=media;
+  const encoder=await supportsMP4(media,s);
+  if (!encoder) throw Error('noEncoder');
   const withAudio=s.audio && !!media.audio;
   if (withAudio && media.plan==='unsupported') throw Error('audioFailed');
   abortIf(signal);
@@ -227,8 +255,9 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
   const output=new m.Output({target:buffer.target,format:new m.Mp4OutputFormat({fastStart:false})});
   const canvas=newCanvas(config.width,config.height), paint=renderer();
   const camera=buildCamera(project,subject);
-  const sink=new m.CanvasSink(video,{width:media.w,height:media.h,fit:'fill',poolSize:2});
-  const source=new m.CanvasSource(canvas,{codec:'avc',bitrate:config.bitrate,latencyMode:config.latencyMode,keyFrameInterval:1});
+  const sink=frameSink(media,media,signal);
+  const software=encoder==='software' ? await softwareVideo(m,canvas,config) : null;
+  const source=software?.source ?? new m.CanvasSource(canvas,{codec:'avc',bitrate:config.bitrate,latencyMode:config.latencyMode,keyFrameInterval:1});
   output.addVideoTrack(source);
   let sound;
   if (withAudio) {
@@ -249,11 +278,11 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
         const stamp=Math.max(t,span.a), next=Math.min(span.b,frameAfter(media,t));
         if (next<=stamp+EPS) continue;
         paint(canvas,frame.canvas,camera,stamp);
-        await source.add(span.offset+stamp-span.a,next-stamp);
+        await (software || source).add(span.offset+stamp-span.a,next-stamp);
         previous=t;
         count++;
         progress(clamp((span.offset+next-span.a)/duration)*.97,canvas);
-        if (count%12===0 && typeof document!=='undefined') await giveTime();
+        if (typeof document!=='undefined' && count%(software?2:12)===0) await giveTime();
       }
     }
     source.close();
@@ -281,6 +310,7 @@ async function encodeSubject(media,project,subject,trial,signal,progress) {
     throw error;
   } finally {
     signal.removeEventListener('abort',cancel);
+    software?.dispose();
     canvasSize(canvas,1,1);
   }
 }

@@ -1,6 +1,6 @@
-// This function is serialized into a dedicated worker. No frame data or
-// face vector leaves the tab. Termination frees WASM memory and all features.
-function visionWorker() {
+// The worker owns all face features. Only the pattern/motion path can
+// also run in the page on platforms that cannot create a worker.
+function visionWorker(local) {
   'use strict';
   const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
   const mix = (a, b, u) => a + u * (b - a);
@@ -388,6 +388,7 @@ function visionWorker() {
     else if (track) point = await follow(f,boxes,f.cut);
     return {point,motion,boxes:scan ? faces.map(({x,y,w,h})=>({x,y,w,h})) : null};
   }
+  if (local) return {init,step};
   self.onmessage = async event => {
     try {
       const msg = event.data;
@@ -399,6 +400,20 @@ function visionWorker() {
 
 async function tracker(options, signal) {
   const needsAI = options.auto || options.scan;
+  async function inPage() {
+    if (needsAI) throw Error('aiFailed');
+    const processor=visionWorker(true);
+    await processor.init({options});
+    return {
+      async step(frame) {
+        await giveTime();
+        abortIf(signal);
+        return processor.step(frame);
+      },
+      close() {}
+    };
+  }
+  if (typeof Worker!=='function' || (needsAI && typeof WebAssembly!=='object')) return inPage();
   const assets = needsAI ? {} : null;
   let loader = needsAI ? await StandaloneAssets.textAsync('ort','loader') : '';
   if (needsAI) {
@@ -420,7 +435,7 @@ async function tracker(options, signal) {
   abortIf(signal);
   const url = URL.createObjectURL(new Blob([loader,'\n(',visionWorker.toString(),')();'],{type:'text/javascript'}));
   let worker;
-  try { worker = new Worker(url); } catch (error) { URL.revokeObjectURL(url); throw error; }
+  try { worker = new Worker(url); } catch { URL.revokeObjectURL(url);return inPage(); }
   let rejectPending,closed=false;
   const close = () => {
     if (closed) return;
@@ -453,7 +468,12 @@ async function tracker(options, signal) {
   try {
     await request({init:true,options,assets},assets ? Object.values(assets).map(v=>v.buffer) : []);
     return { close, step:frame=>request(frame,[frame.data.buffer]) };
-  } catch (error) { close();throw error; }
+  } catch (error) {
+    close();
+    abortIf(signal);
+    if (needsAI) throw error;
+    return inPage();
+  }
 }
 function motionResiduals(samples) {
   // Remove smooth pans. A jump is a new motion origin, never a shake.
@@ -503,7 +523,7 @@ async function analyse(media, project, subject, range, mode, signal, progress) {
   const passes=sampleFrames(media,subject,range,tracking);
   const total=passes.reduce((sum,p)=>sum+p.length,0);
   const {w,h} = fitDimensions(media.w,media.h,(auto || scan) ? 576 : 352);
-  const sink=new media.m.CanvasSink(media.video,{width:w,height:h,fit:'fill',poolSize:2});
+  const sink=frameSink(media,{w,h},signal);
   const c=newCanvas(w,h), ctx=c.getContext('2d',{alpha:false,willReadFrequently:true});
   const worker=await tracker({auto,scan,matchFaces},signal);
   const path=[],faces=[],motion=[];

@@ -24,12 +24,16 @@ async function setFrame(page,index) {
   await wait(page);
   assert.equal(await page.locator('#seek').inputValue(),String(index));
 }
-async function exercise(page,video,rotated,out) {
+async function exercise(page,video,rotated,out,compatibility) {
   const external=[],errors=[];
   page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url());});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160));});
   const loc=s=>page.locator(s),click=s=>loc(s).click();
+  if (compatibility) await page.addInitScript(()=>{
+    for (const key of ['VideoEncoder','VideoDecoder','VideoFrame','AudioEncoder','AudioDecoder','AudioData'])
+      Object.defineProperty(window,key,{value:undefined,configurable:true});
+  });
   await page.goto(pathToFileURL(path.join(root,'dist','index.html')).href);
   await page.context().setOffline(true);
   await loc('#videoInput').setInputFiles(video);
@@ -61,6 +65,7 @@ async function exercise(page,video,rotated,out) {
   await click('[data-mobile-page-target=exporting]');
   await loc('#quality').selectOption('720');
   assert.ok(await loc('#audio').isChecked());
+  if (compatibility) await loc('#compatNote').waitFor();
   if (!rotated) await loc('#batch').selectOption('all');
   await click('#export');
   if (!rotated) {
@@ -79,8 +84,9 @@ async function exercise(page,video,rotated,out) {
   assert.equal(a.codec_name,'aac');assert.equal(v.codec_name,'h264');
   assert.ok(Math.abs(+v.duration-(rotated?128/30:8))<.001);
   assert.ok(Math.abs(+v.duration-+a.duration)<.025);
+  run('-xerror','-i',out,'-f','null','-');
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
-  console.log(rotated?'Portrait MOV, trim and cut':'Variable frame rate, second output cancelled',
+  console.log(compatibility?'Compatibility':'Default',rotated?'Portrait MOV, trim and cut':'Variable frame rate, second output cancelled',
     parsed.frames,'frames. Video',v.duration,'s. Audio',a.duration,'s.');
 }
 (async()=>{
@@ -95,9 +101,10 @@ async function exercise(page,video,rotated,out) {
     run('-display_rotation:v:0','-90','-i',sample,'-c','copy',portrait);
     assert.equal(Math.abs(info(portrait)[0].side_data_list.find(item=>item.rotation).rotation),90);
     browser=await chromium.launch();
-    for (const rotated of [false,true]) {
-      const page=await browser.newPage({viewport:{width:1360,height:900},hasTouch:true,acceptDownloads:true});
-      try{await exercise(page,rotated?portrait:sample,rotated,path.join(tmp,'output-'+rotated+'.mp4'));}
+    for (const compatibility of [false,true]) for (const rotated of [false,true]) {
+      const viewport=compatibility?{width:390,height:844}:{width:1360,height:900};
+      const page=await browser.newPage({viewport,hasTouch:true,acceptDownloads:true});
+      try{await exercise(page,rotated?portrait:sample,rotated,path.join(tmp,'output-'+rotated+'.mp4'),compatibility);}
       finally{await page.close();}
     }
   } finally {
