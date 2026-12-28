@@ -6,6 +6,8 @@
 
 | File | Responsibility |
 | --- | --- |
+| `src/startup.html`, `src/startup.css` | Early status, language preference, reduced motion and recovery in both distributions |
+| `src/delivery.js` | Dependency order, payload progress, editor handoff and cancellable waits |
 | `src/spotlight.css` | Light desktop editor, single-view phone editor, fixed mobile tabs, reduced motion and expanded view |
 | `src/translations.js` | Japanese and English labels, notes, errors, plural counts and keyboard help |
 | `src/app.js` | DOM bindings, source lifetime, seek and playback, operations, editing, preferences and downloads |
@@ -18,6 +20,16 @@
 | `src/export-worker.js` | Offscreen rendering and encoding, progress thumbnails and window fallback |
 
 The scripts share a lexical scope in the page. The general `StandaloneAssets`, `AppToast` and `AppConfirm` interfaces stay available. A classic library wrapped as a blob ES module supplies Mediabunny privately in the window. Workers get source and bytes from the page. They do not fetch imports. The in-memory ONNX loader adaptations are documented in [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+## Progressive startup
+
+The first inline guard runs before the application controller, licence texts and large assets. It fills the shared brand, uses the saved language when available and keeps unbound controls out of the tab order and off screen. The readable version exposes the controls after the small index, poster and controller arrive. The licence texts follow as a template which moves into Help. The packed version needs its full gzip payload first. Its ASCII bootstrap embeds the same guard and styles, measures encoded bytes, then switches to an indeterminate indicator while unpacking.
+
+The build writes one inert Base64 element per remaining asset in dependency order. A short inline marker dispatches `spotlight:part` after each complete element. This forces a parser checkpoint even in Firefox when a transfer pauses between assets. The controller validates the part name, encoded length and character set before exposing it through `StandaloneAssets`. It removes consumed nodes. During transfer, the meter counts committed lengths and the current text nodes' lengths, avoiding repeated copies of a growing multi-megabyte string. Its denominator covers the embedded payload, so the figure can differ slightly from the browser's page progress. No additional requests are made.
+
+The file-opening job waits for the video tools through `avc/simd`. The example also needs the local decoder and `spotlight/demo`. A face scan waits through `spotlight/yunet`, person detection through `spotlight/nanodet` and face matching through `spotlight/sface`. Jobs wait on their own abort signal. A one-run pattern choice changes only the analysis input. A requested mask excludes this shortcut. Changes to a video or a tab never restart the document transfer.
+
+`body[data-starting]` covers initial parsing and the guard. After handoff, `body[data-assets]` moves from `loading` to `ready` or `failed` independently of editor jobs. A 12-second stall exposes Reload, which disappears on further progress. An incomplete document at DOM readiness leaves a recovery message and keeps already available features usable. Reloading with an open source requires confirmation.
 
 ## Editor state
 

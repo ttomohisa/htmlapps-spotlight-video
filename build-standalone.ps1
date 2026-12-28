@@ -440,9 +440,11 @@ Write-Step "Generating standalone HTML"
 $template = [System.IO.File]::ReadAllText($TemplatePath, [System.Text.Encoding]::UTF8)
 # Keep the application sources reviewable without introducing runtime imports.
 $partials = [ordered]@{
+  '/* SPOTLIGHT STARTUP CSS */' = @('startup.css')
+  '<!-- SPOTLIGHT STARTUP -->' = @('startup.html')
   '/* SPOTLIGHT CSS */' = @('spotlight.css')
   '/* SPOTLIGHT TRANSLATIONS */' = @('translations.js')
-  '/* SPOTLIGHT LOGIC */' = @('engine.js', 'project.js', 'tracker.js', 'export-worker.js', 'app.js')
+  '/* SPOTLIGHT LOGIC */' = @('engine.js', 'project.js', 'tracker.js', 'export-worker.js', 'delivery.js', 'app.js')
   '/* SPOTLIGHT CORE */' = @('geometry.js', 'compatibility.js', 'media.js')
 }
 foreach ($marker in $partials.Keys) {
@@ -453,18 +455,40 @@ foreach ($marker in $partials.Keys) {
   $template = $template.Replace($marker, ($sources -join [Environment]::NewLine))
 }
 $template = & (Join-Path $Root 'scripts/expand-app-info.ps1') -Template $template -Timestamp $manifest.generatedAtUtc
+# Keep the small preview poster in the initial index. Send video support
+# and the sample before the optional detection models. Inert Base64 nodes
+# can be consumed individually without parsing a 23 MiB JSON string.
+$inflaterBase64 = [string]$assetBundle.dependencies["inflate"].assets["main"].base64
+$assetStream = New-Object System.Text.StringBuilder
+$assetBundle["order"] = @(
+  "inflate/main", "fingerprint/main", "media/main", "avc/scalar", "avc/simd",
+  "demodecoder/main", "spotlight/demo", "ort/loader", "ort/glue", "ort/wasm",
+  "spotlight/yunet", "spotlight/nanodet", "spotlight/sface"
+)
+foreach ($name in $assetBundle.order) {
+  $id, $key = $name.Split("/")
+  $entry = $assetBundle.dependencies[$id].assets[$key]
+  if (!$entry -or !$entry.Contains("base64")) { throw "Expected a unique asset for $name" }
+  [void]$assetStream.Append('<div data-part="' + $name + '">').Append($entry.base64).Append('</div>')
+  # Each small script forces a parser checkpoint. Firefox may otherwise
+  # withhold several completed parts while waiting for more network data.
+  [void]$assetStream.Append('<script>document.currentScript.dispatchEvent(new Event("spotlight:part",{bubbles:true}));</script>')
+  $entry.Remove("base64")
+}
 $assetBundleJson = ConvertTo-SafeJson $assetBundle 50
 $replacements = [ordered]@{
   "__APP_CONFIG_JSON__" = ConvertTo-SafeJson $appConfig 20
   "__BUILD_MANIFEST_JSON__" = ConvertTo-SafeJson $manifest 40
   "__EMBEDDED_ASSET_BUNDLE_JSON__" = $assetBundleJson
   "__APP_ICON_DATA_URI__" = $appIconDataUri
+  "__SPOTLIGHT_DATA__" = $assetStream.ToString()
 }
 $replacementExpectedCounts = @{
   "__APP_CONFIG_JSON__" = 1
   "__BUILD_MANIFEST_JSON__" = 1
   "__EMBEDDED_ASSET_BUNDLE_JSON__" = 1
   "__APP_ICON_DATA_URI__" = 2
+  "__SPOTLIGHT_DATA__" = 1
 }
 
 foreach ($entry in $replacements.GetEnumerator()) {
@@ -524,7 +548,7 @@ if (-not $SkipSelfExtract -and ($appConfig.build.PSObject.Properties.Name -conta
       -OutputPath $selfExtractOutputPath `
       -AppName ([string]$appConfig.name) `
       -AppNameJa ([string]$appConfig.nameJa) `
-      -InflaterBase64 ([string]$assetBundle.dependencies["inflate"].assets["main"].base64)
+      -InflaterBase64 $inflaterBase64
   }
 }
 

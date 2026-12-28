@@ -4,6 +4,8 @@ Create a close-up and an optional synchronized view of the whole performance fro
 
 ## Product scope
 
+- Show the name and an accessible loading state before presenting any controls. In the readable file, let the user select a video or sample and open Help while the rest of the same document is arriving. Unlock local playback, the sample and detection in dependency order. The self-extracting file shows progress before unpacking. Both variants offer recovery for interrupted loads.
+- During a wait, indicate what is being prepared. Show a percentage only when data can be measured. An early selection should proceed automatically when ready and stay cancelled after cancellation. Offer optional one-time pattern tracking while the full tracker loads. Never bypass face blur.
 - A single light-theme HTML file contains the app, Japanese and English, models, runtime, Help, licenses and original silent example. The editor runs without an account, server, external font, tracking, runtime CDN, watermark, subscription or imposed video duration limit.
 - Desktop shows the original beside the output preview. At 820 CSS px and below, use an original/preview switch and three bottom destinations for subject, framing and export. Keep transport and timeline next to the visible image. Offer a phone file picker fallback, desktop drop zone, visible keyboard focus, reduced motion, undo and accessible dialogs.
 - Input is one MP4, MOV or WebM at a time, subject to the browser's codecs. Prefer H.264 MP4 with AAC. Use the primary video and audio tracks. Try WebCodecs and then native video playback before rejecting the actual file. Support loading embedded assets and checking the original even without DecompressionStream or Web Crypto. Automatic person tracking needs WebAssembly SIMD and a worker. Embedded viewers can block scripts.
@@ -31,6 +33,8 @@ Create a close-up and an optional synchronized view of the whole performance fro
 
 ## State transitions
 
+Document loading is independent of the editing phase. The first view shows only the brand and loading status. Once the controls are labelled and bound, the app can be empty or editing while data continues to arrive. An interrupted transfer must leave already usable features and edits intact. Offer a manual reload after 12 seconds without progress, with confirmation when a video is open.
+
 | From | Operation | Outcome |
 | --- | --- | --- |
 | Empty | Select a source | Loading, then ready or recoverable error |
@@ -44,6 +48,7 @@ Each source change invalidates outstanding jobs, player callbacks, seeks, thumbn
 
 ## Acceptance
 
+- Pause delivery of the readable HTML at 2%, 8%, 26% and 80%. Check visible labels, help, cancellation, early video use and the sample before completion. Test the packed loader and interrupted documents. On phones, keep the next export action clear of the bottom bar. The timeline review shortcut should visit weak frames in sequence and wrap to the first.
 - Keep the two distribution files below 25 MiB. The root `spotlight-video.html` is byte-identical to `dist/index.html`. The self-extractor recreates the same document and uses the same canonical SVG. Preserve version, build timestamp, source link, notices and clipboard fallback.
 - Test direct file access, a single-document HTTPS scenario and blocked storage. No post-load HTTP(S) requests are allowed in the core workflow. Enforce `connect-src 'none'`.
 - Check 320, 390, 820, 821 and 1360 CSS pixels and short landscape, keyboard and touch, language changes during editing, empty and corrupt input, cancellation, history, corrected tracking, output contents, edited filenames and project recovery. Run all three browser engines. Report physical-device and precision limits separately.

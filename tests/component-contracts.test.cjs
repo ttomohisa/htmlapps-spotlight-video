@@ -40,7 +40,7 @@ test('Spotlight Video translates static controls, help and dynamic messages in J
   }
   for (const m of read('src/index.template.html').matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g))
     assert.ok(Object.hasOwn(dict.ja,m[1]),m[1]);
-  for(const file of ['app','media','compatibility','project','tracker']) {
+  for(const file of ['app','delivery','media','compatibility','project','tracker']) {
     for (const m of read('src/'+file+'.js').matchAll(/\b(?:tr|warn|Error)\('([a-zA-Z]+)'/g))
       if (m[1]) assert.ok(Object.hasOwn(dict.en,m[1]),file+' '+m[1]);
   }

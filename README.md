@@ -19,11 +19,19 @@ Turn a wide shot of a rehearsal, performance or game into an MP4 with a moving c
 
 1. Download [spotlight-video.html](spotlight-video.html) and open it in a browser. Select **Try the sample** and tap the dancer in turquoise at the center of the first frame. Follow the crossing and turn in the [eight-second dance clip](assets/stage-dance.mp4). Select **Choose video** to use your footage.
 2. Trim the start and end if needed. Find a clear view, then tap the subject's face or clothing in **Original**. Try **Pattern only** for objects or costumes.
-3. Under **Subject**, play any sections marked **Review**. Mark correct sections as checked. Tap or drag to adjust a position. Use **Add** for another subject.
+3. Select **Review** beside the timeline to visit uncertain sections in sequence. Check off correct sections in the list. Tap or drag to adjust a position. Use **Add** for another subject.
 4. In **Framing**, choose the layout, aspect ratio and zoom. On phones, switch between **Original** and **Preview**. You can correct a position directly on the full view in Preview. Check the number of source pixels in the close-up.
 5. In **Export**, name the file, choose the quality and **Try first 3 seconds**. Select **Create MP4**, review the completed video and choose **Save MP4**. With **All separately**, save each completed video individually.
 
 **Save project** downloads a `.spotlight.json` file. To continue, choose the same original video and use **Open project**. Download completed MP4s before making further edits, which clear previous results. Open **?** for controls and notes in English or Japanese.
+
+On phones, use **Preview** in the tracking notification to see the result. If Export still needs a subject or a shake analysis, the button beside the explanation takes you to the relevant control.
+
+### While the app loads
+
+In the readable version, choose a video or the sample as soon as the buttons appear. It opens automatically when ready. During tracker setup, **Track now by color and pattern** uses clothing or texture for this run only. Face blur always waits for detection.
+
+If progress stalls, **Reload** appears. The app continues loading if the connection recovers. Save edits and finished videos before reloading, as you will need to select the video again. The self-extracting version opens after the entire file arrives.
 
 ## Privacy
 

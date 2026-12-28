@@ -4,6 +4,8 @@
 
 First release candidate for the Browser Kitty single-file video editor.
 
+- Show loading status before the controls. In the readable file, enable video selection, playback and the sample as their data arrives. Support cancellation, stalled transfers and a one-time pattern tracker during setup. The self-extractor shows download and unpacking states.
+- Jump to the next weak frame from the timeline and to the relevant setting from Export. Put a preview action in the tracking notification on phones.
 - Use the Browser Kitty template's header palette, typography, margins and icon dimensions on both the landing page and the editor. Include a Windows launcher for the local HTML.
 - Follow a dancer through two crossings in the eight-second stage sample. Decode the included clip locally for stills, playback, tracking and export so black device video surfaces cannot blank the timeline and previews.
 - Read the stage clip directly from memory and embed its verified decoder binary at build time. Retry once after a transient error, including in the self-extracting HTML.

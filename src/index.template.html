@@ -501,10 +501,11 @@
     [data-bk-panel="help"] .dialog-body,[data-bk-panel="help"] .help-body{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
     [data-bk-panel="help"] [data-bk-about] pre{tab-size:2}
     @media(max-width:820px){.local-badge,.local-processing-badge,.app-overview .privacy-chip,#localBadge,[data-i18n=localBadge]{display:none!important}}
+    /* SPOTLIGHT STARTUP CSS */
     /* SPOTLIGHT CSS */
   </style>
 </head>
-<body>
+<body data-starting>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
@@ -523,6 +524,7 @@
   </header>
 
   <main class="main">
+    <!-- SPOTLIGHT STARTUP -->
     <div class="page-intro">
       <p id="description"></p>
       <div class="local-badge">
@@ -577,7 +579,7 @@
       <button id="demoButton" class="demo">
         <span class="demo-art">
           <span class="demo-source">
-            <img id="poster" alt="">
+            <img id="poster" width="960" height="540" alt="">
             <span class="poster-focus"></span>
           </span>
           <canvas id="demoOutput" width="360" height="640" aria-hidden="true"></canvas>
@@ -645,8 +647,10 @@
             </div>
             <div class="range-line">
               <span id="rangeLabel"></span>
-              <span id="demoCue" hidden aria-hidden="true" data-i18n="demoCue"></span>
-              <span id="reviewLegend" hidden><i></i><span data-i18n="needsReview"></span></span>
+              <span id="demoCue" hidden aria-hidden="true"></span>
+              <button type="button" id="reviewLegend" class="tool" hidden>
+                <i aria-hidden="true"></i><span></span><svg aria-hidden="true"><use href="#i-forward"/></svg>
+              </button>
             </div>
           </div>
           <div class="edit-tools">
@@ -761,7 +765,12 @@
               <small id="estimate"></small>
               <small id="upscale"></small>
             </div>
-            <p class="small" id="exportIssue" role="status" hidden></p>
+            <div id="exportHelp" hidden>
+              <p class="small" id="exportIssue" role="status"></p>
+              <button type="button" class="tool" id="resolveIssue" hidden>
+                <span></span><svg aria-hidden="true"><use href="#i-forward"/></svg>
+              </button>
+            </div>
             <button class="button full secondary" id="trial"><svg><use href="#i-play"/></svg><span data-i18n="trial"></span></button>
             <button class="button full primary" id="export"><svg><use href="#i-download"/></svg><span data-i18n="makeVideo"></span></button>
             <p class="small" data-i18n="awakeNote"></p>
@@ -787,8 +796,9 @@
       <div class="progress-main">
         <div class="heading"><h2 id="progressTitle"></h2><strong id="percent"></strong></div>
         <canvas id="progressCanvas" width="336" height="189" hidden></canvas>
-        <progress id="progress" max="1" value="0" data-i18n-aria-label="progress"></progress>
+        <progress id="progress" max="1" data-i18n-aria-label="progress"></progress>
         <p id="progressText" class="small" aria-live="polite"></p>
+        <button id="quickTrack" type="button" class="button primary full" data-i18n="quickTrack" hidden></button>
         <button id="stop" type="button" class="button full" data-i18n="cancel"></button>
       </div>
     </dialog>
@@ -852,6 +862,7 @@
       </ul>
       <h3 data-i18n="helpNotesTitle"></h3>
       <ul>
+        <li data-i18n="helpStartup"></li>
         <li data-i18n="helpFormat"></li>
         <li data-i18n="helpCompatibility"></li>
         <li data-i18n="helpMistakes"></li>
@@ -879,7 +890,7 @@
         <details class="license-details" id="thirdParty" hidden>
           <summary data-i18n="thirdPartyTitle">使用ライブラリ・ライセンス</summary>
           <pre class="license-text" id="thirdPartyText"></pre>
-          <div class="notice-list"><!--BK:NOTICES--></div>
+          <div class="notice-list"><span class="small" data-i18n="loadingNotices"></span></div>
         </details>
         <div data-bk-info data-name="<!--BK:NAME-->" data-version="<!--BK:VERSION-->" data-built="<!--BK:TIME-->" data-revision="<!--BK:REV-->" data-variant="<!--BK:VARIANT-->">
           <p class="bk-credit"><!--BK:CREDIT--></p>
@@ -897,8 +908,8 @@
     </div>
   </dialog>
 
-  <!-- Ordinary inert text avoids WebKit's slow path for multi-MiB script nodes.
-       The builder escapes all HTML-significant characters in the JSON. -->
+  <!-- Only the small poster and index precede the controller. The remaining
+       assets arrive after the app is interactive, in dependency order. -->
   <div id="embeddedAssets" hidden>__EMBEDDED_ASSET_BUNDLE_JSON__</div>
   <script>
     (() => {
@@ -906,7 +917,7 @@
 
       const APP_CONFIG = __APP_CONFIG_JSON__;
       const BUILD_MANIFEST = __BUILD_MANIFEST_JSON__;
-      // Asset payloads are Base64 exactly once. The JSON bundle itself is embedded directly.
+      // The index is embedded directly. Binary payloads use Base64 only once.
       const assetElement = document.getElementById('embeddedAssets');
       const assetBundle = JSON.parse(assetElement.textContent);
       assetElement.remove();
@@ -914,6 +925,7 @@
       const assetByteCache = new Map();
 
       function decodeBase64Bytes(base64) {
+        if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(base64);
         const binary = atob(base64);
         const bytes = new Uint8Array(binary.length);
         for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
@@ -922,7 +934,7 @@
 
       function getAsset(dependencyId, assetKey) {
         const asset = assetBundle.dependencies?.[dependencyId]?.assets?.[assetKey];
-        if (!asset) throw new Error(`Embedded asset not found: ${dependencyId}/${assetKey}`);
+        if (!asset?.base64) throw new Error(`Embedded asset not found: ${dependencyId}/${assetKey}`);
         return asset;
       }
 
@@ -959,7 +971,7 @@
             Object.keys(dependency.assets || {}).map(assetKey => `${dependencyId}/${assetKey}`));
         },
         has(dependencyId, assetKey) {
-          return Boolean(assetBundle.dependencies?.[dependencyId]?.assets?.[assetKey]);
+          return Boolean(assetBundle.dependencies?.[dependencyId]?.assets?.[assetKey]?.base64);
         },
         bytes(dependencyId, assetKey) {
           const asset = getAsset(dependencyId, assetKey);
@@ -1251,5 +1263,18 @@
       });
     })();
   </script>
+  <!-- Full licence texts are available offline without making the first
+       interaction wait for hundreds of kilobytes of notices. -->
+  <template id="notices"><!--BK:NOTICES--></template>
+  <script>
+    (() => {
+      const notices = document.getElementById('notices');
+      document.querySelector('.notice-list').replaceChildren(notices.content);
+      notices.remove();
+    })();
+  </script>
+  <!-- Inert text avoids large scripts and lets the parser deliver video
+       and tracking data independently, even offline on file URLs. -->
+  <div id="assetStream" hidden>__SPOTLIGHT_DATA__</div>
 </body>
 </html>

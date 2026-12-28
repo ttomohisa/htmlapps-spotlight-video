@@ -140,14 +140,24 @@ document.addEventListener('visibilitychange',()=>{
   if (document.hidden) { pausePlayback();if (state.dirty) saveDraft(); }
   else if (state.job) keepAwake(state.job);
 });
+function setMeter(ratio) {
+  if (ratio==null) {
+    $('#progress').removeAttribute('value');
+    setText('#percent','');
+  } else {
+    $('#progress').value=clamp(ratio);
+    setText('#percent',Math.floor(clamp(ratio)*100)+'%');
+  }
+}
 function showProgress(job,ratio,text,canvas,point) {
   if (job!==state.job || job.signal.aborted) return;
   const now=performance.now();
   if (ratio>0 && ratio<1 && now-job.lastPaint<65) return;
   job.lastPaint=now;
-  $('#progress').value=clamp(ratio);
-  setText('#percent',Math.floor(clamp(ratio)*100)+'%');
-  if (ratio>.025 && ratio<1) {
+  // Waiting for an encoder or a worker has no measurable percentage.
+  setMeter(ratio || null);
+  if (ratio && !job.firstFrame) job.firstFrame=now;
+  if (ratio>.025 && ratio<1 && now-job.firstFrame>1200) {
     const remain=Math.ceil((now-job.started)*(1-ratio)/(ratio*1000));
     const eta=remain>=90 ? tr('minutes',{n:Math.ceil(remain/60)}) : tr('seconds',{n:Math.max(1,remain)});
     setText('#progressText',tr('etaLeft',{text,eta}));
@@ -163,12 +173,29 @@ function showProgress(job,ratio,text,canvas,point) {
     if (point) drawTarget(g,point,point.c<REVIEW_CONFIDENCE ? '#ffc65b' : '#65ffce');
   }
 }
+async function waitForData(name,title,note,alternative=false) {
+  if (delivery.has(name)) return true;
+  const job=state.job;
+  const proceed=await delivery.waitFor(name,job.signal,(ratio,slow)=>{
+    job.showRecovery=slow;
+    setText('#progressTitle',tr(slow?'startupSlow':title));
+    setText('#progressText',tr(slow?'waitSlow':note));
+    setMeter(ratio || null);
+  },alternative ? $('#quickTrack') : null);
+  abortIf(job.signal);
+  job.showRecovery=false;
+  job.started=performance.now();
+  setText('#progressTitle',tr(job.key));
+  setMeter(null);
+  if (document.activeElement!==$('#stop')) $('#stop').focus({preventScroll:true});
+  return proceed;
+}
 async function runJob(key,fallback,execute) {
   if (state.job) return false;
   pausePlayback();
   warn('');AppToast.dismiss();
   const control=new AbortController();
-  const job={control,signal:control.signal,generation:state.generation,started:performance.now(),lastPaint:0};
+  const job={key,control,signal:control.signal,generation:state.generation,started:performance.now(),lastPaint:0};
   state.job=job;
   setPhase(key==='loading' ? 'loading' : 'processing');
   setText('#progressTitle',tr(key));
@@ -187,7 +214,10 @@ async function runJob(key,fallback,execute) {
   } catch (error) {
     if (state.job===job && state.generation===job.generation) {
       if (job.signal.aborted || error?.name==='AbortError') showToast(tr('stopped'));
-      else {
+      else if (error?.message==='startupFailed') {
+        // The transfer panel has file/connection-specific recovery instructions.
+        job.showRecovery=true;
+      } else {
         const message=friendly(error,fallback);
         if (message===fallback) console.warn('Spotlight Video',fallback,error?.name);
         warn(message);
@@ -199,6 +229,7 @@ async function runJob(key,fallback,execute) {
     if (state.job===job) {
       state.job=null;
       $('#busy').close();
+      if (job.showRecovery) delivery.showRecovery();
       canvasSize($('#progressCanvas'),1,1);
       if (!state.warning) setPhase(state.results.length ? 'result' : state.media ? 'ready' : 'empty');
       if (state.media) refresh();
@@ -234,14 +265,22 @@ function resetSource() {
   for (const d of all('#editor details')) d.open=false;
   document.body.classList.remove('editing');
   $('#editor').hidden=true;$('#landing').hidden=false;$('#openHint').hidden=false;
+  delivery.position();
   $('#rate').value='1';$('#fileName').removeAttribute('title');
   warn('');setPhase('empty');
 }
-async function chooseMedia(file,demoBytes=null) {
-  if (!file || state.job) return;
+async function chooseMedia(file,demo=false) {
+  if ((!file && !demo) || state.job) return;
   if (state.media && (state.dirty || state.results.length) && !await confirmation('discard')) return;
   resetSource();
   const ok=await runJob('loading','badFile',async(signal,progress,valid)=>{
+    await waitForData(demo?'spotlight/demo':'avc/simd',demo?'startupDemo':'startupVideo','waitVideo');
+    valid();
+    progress(0,tr('checkingVideo'));
+    // Open the dialog before decoding the sample. Only this button can
+    // opt into the built-in decoder, never a file name or project setting.
+    const demoBytes=demo ? StandaloneAssets.bytes('spotlight','demo') : null;
+    if (demo) file=new File([demoBytes],'Stage Dance.mp4',{type:'video/mp4'});
     const media=await openMedia(file,signal,k=>progress(k,tr('checkingVideo')),demoBytes);
     try { valid(); } catch (error) { media.dispose();throw error; }
     state.media=media;state.project=makeProject(media);state.demo=!!demoBytes;
@@ -254,6 +293,7 @@ async function chooseMedia(file,demoBytes=null) {
     $('#editor').hidden=false;
     $('#editor').classList.toggle('vertical',media.h>media.w);
     document.body.classList.add('editing');
+    delivery.position();
     selectTab('subjects',false);
     setText('#fileName',file.name);$('#fileName').title=file.name;
     setText('#fileInfo',media.w+' × '+media.h+' · '+clock(media.duration)+' · '+(+media.fps.toFixed(2))+' fps');
@@ -285,10 +325,7 @@ inputFile($('#videoInput'),chooseMedia);
 inputFile($('#filesInput'),chooseMedia);
 $('#chooseVideo').onclick=()=>$('#videoInput').click();
 $('#chooseFiles').onclick=()=>$('#filesInput').click();
-$('#demoButton').onclick=()=>{
-  const bytes=StandaloneAssets.bytes('spotlight','demo');
-  chooseMedia(new File([bytes],'Stage Dance.mp4',{type:'video/mp4'}),bytes);
-};
+$('#demoButton').onclick=()=>chooseMedia(null,true);
 $('#closeVideo').onclick=async()=>{
   if (!isReady()) return;
   pausePlayback();finishName();
@@ -502,8 +539,15 @@ function drawTimeline() {
   }
   setText('#rangeLabel',intervalLabel(p.start,p.end));
   setText('#trimInfo',clock(spanDuration(keptSpans(sub,p.start,p.end)),true));
-  $('#reviewLegend').hidden=!reviews.length;
-  $('#demoCue').hidden=!state.demo || !!sub.anchors.length || !!reviews.length;
+  const next=$('#reviewLegend');
+  next.hidden=!reviews.length;
+  if (reviews.length) {
+    setText('#reviewLegend span',tr('reviewTotal',{n:reviews.length}));
+    next.title=tr('nextReview');
+    next.setAttribute('aria-label',next.textContent.trim()+' · '+next.title);
+  }
+  $('#demoCue').hidden=!!sub.anchors.length || !!reviews.length;
+  setText('#demoCue',tr(state.demo && p.subjects.length===1?'demoCue':'pickCue'));
 }
 function pausePlayback() {
   const wasPlaying=state.playing;
@@ -717,17 +761,32 @@ function showView(value) {
   if (state.camera) updateFrame();
 }
 for (const el of all('.view-switch button')) el.onclick=()=>showView(el.dataset.view);
+function bringToTop(target,lastControl=null) {
+  const header=$('.app-header');
+  const inset=getComputedStyle(header).position==='sticky' ? header.offsetHeight : 0;
+  let delta=target.getBoundingClientRect().top-inset-4;
+  // On a short phone keep the next action above the fixed workflow bar.
+  if (lastControl) delta=Math.max(delta,lastControl.getBoundingClientRect().bottom-$('#tabs').getBoundingClientRect().top+10);
+  window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
+}
 function selectTab(key,scroll=true) {
+  state.activeSlider=null;
   state.tab=key;
   $('#editor').dataset.tab=key;
   for (const el of all('[data-mobile-page-target]')) el.setAttribute('aria-pressed',el.dataset.mobilePageTarget===key);
   for (const panel of all('[data-mobile-page]')) panel.hidden=panel.dataset.mobilePage!==key;
   showView(key==='subjects' ? 'source' : 'result');
   if (!scroll || !state.media) return;
-  if (key==='exporting') probeQuality(state.media);
+  // The encoder is checked on load, on settings changes and before export.
+  // Avoid flashing "checking" over a known result on every tab switch.
+  if (key==='exporting') {
+    if (state.supported===false) probeQuality(state.media);
+    else renderAvailability(); // A touch on the tab can interrupt a slider before its change event.
+  }
   if (mobile.matches) {
-    const top=$('#viewer').getBoundingClientRect().top+window.scrollY;
-    window.scrollTo({top:Math.max(0,top-$('.app-header').offsetHeight-4),behavior:'instant'});
+    AppToast.dismiss();
+    if (key==='exporting') bringToTop($('#exporting'),$('#resolveIssue').hidden?$('#export'):$('#resolveIssue'));
+    else bringToTop($('#viewer'));
   }
 }
 for (const tab of all('#tabs button')) tab.onclick=()=>{finishName();selectTab(tab.dataset.mobilePageTarget);};
@@ -743,6 +802,21 @@ function expandView(expand) {
 $('#largeView').onclick=()=>expandView(!$('#editor').classList.contains('expanded'));
 
 // Subject selection, correction and low-confidence review
+function goToPosition(t) {
+  if (!isReady()) return;
+  pausePlayback();
+  selectTab('subjects',false);
+  if (t!=null) seek(t);
+  $('#sourceCanvas').focus({preventScroll:true});
+  if (!$('#editor').classList.contains('expanded')) bringToTop($('#viewer'));
+}
+$('#reviewLegend').onclick=()=>{
+  if (!isReady() || !state.reviews.length) return;
+  // Use displayed frames, not floating-point timestamps. A weak sample
+  // between two frames must not trap the shortcut on the same frame.
+  const next=state.reviews.find(r=>frameIndex(state.media,r.worst)>+$('#seek').value);
+  goToPosition((next || state.reviews[0]).worst);
+};
 function drawAvatar(dest,source,point) {
   const {width:w,height:h}=source;
   const rect=cropFor(point,1,w/h,2.7);
@@ -852,7 +926,7 @@ function displaySubjects() {
   for (const range of state.reviews) {
     const row=element('div','event alert');
     row.dataset.a=range.a;row.dataset.b=range.b;
-    const go=tool(intervalLabel(range.a,range.b),null,()=>{showView('source');seek(range.worst);},true);
+    const go=tool(intervalLabel(range.a,range.b),null,()=>goToPosition(range.worst),true);
     const mark=tool(tr('reviewed')+' · '+clock(range.worst,true),'check',()=>{
       const checked=addInterval(sub.checked,{a:range.a,b:range.b});
       applyEdit(withSubject(state.project,{...sub,checked}));
@@ -871,7 +945,7 @@ function displaySubjects() {
   for (const event of events) {
     const item=element('div','event');
     const name=tr(event.type)+' · '+clock(event.t,true);
-    item.append(tool(name,null,()=>{showView('source');seek(event.t);},true),tool(tr('remove')+' · '+name,'remove',event.remove));
+    item.append(tool(name,null,()=>goToPosition(event.t),true),tool(tr('remove')+' · '+name,'remove',event.remove));
     edits.append(item);
   }
   if (!events.length) edits.append(element('p','small',tr('noAdjustments')));
@@ -1015,24 +1089,41 @@ async function runAnalysis(mode,local) {
   if (mode==='track' && !sub.anchors.length) return false;
   const range=mode==='track' ? trackingRange(p,sub,state.t,local) : {a:0,b:media.duration,anchor:null};
   const jobName=mode==='track' ? 'analysing' : mode==='mask' ? 'analysingFaces' : 'analysingMotion';
-  let report,usedPattern=false;
+  let report,usedPattern=false,quick=false;
   const ok=await runJob(jobName,'trackingFailed',async(signal,progress,valid)=>{
     const run=edit=>analyse(media,edit,sub,range,mode,signal,(k,t,point,frame)=>{
       progress(k,clock(t,true)+' / '+clock(media.duration),frame,point);
     });
     let edit=p;
-    try { report=await run(edit); }
+    try {
+      const auto=mode==='track' && p.settings.tracking==='auto';
+      const scan=mode==='mask' || (mode==='track' && p.settings.mask);
+      if ((auto || scan) && typeof Worker==='function' && typeof WebAssembly==='object') {
+        const target=auto ? (p.settings.matchFaces?'spotlight/sface':'spotlight/nanodet') : 'spotlight/yunet';
+        quick=!await waitForData(target,auto?'startupTracking':'startupFaces','waitAnalysis',auto && !scan);
+        valid();
+        if (quick) {
+          edit={...p,settings:{...p.settings,tracking:'patch'}};
+          setText('#progressTitle',tr('patternAnalysis'));
+        }
+        progress(0,tr(quick?'preparing':auto?'preparingTracker':'preparingFaces'));
+      }
+      report=await run(edit);
+    }
     catch (error) {
       valid();
       // Never remove a requested privacy mask to make analysis succeed.
-      if (error.message!=='aiFailed' || mode!=='track' || p.settings.tracking!=='auto' || p.settings.mask) throw error;
+      if (!['aiFailed','startupFailed'].includes(error.message) || mode!=='track' || p.settings.tracking!=='auto' || p.settings.mask) throw error;
       edit={...p,settings:{...p.settings,tracking:'patch'}};
       usedPattern=true;
+      // A broken transfer is temporary. Preserve the choice for a reload.
+      if (error.message==='startupFailed') quick=true;
       setText('#progressTitle',tr('patternAnalysis'));
       report=await run(edit);
     }
     valid();
-    let next=commitAnalysis(edit,sub,report,range);
+    // Choosing the faster path once must not change the preferred tracker.
+    let next=commitAnalysis(quick?p:edit,sub,report,range);
     if (mode==='mask') next={...next,settings:{...next.settings,mask:true}};
     applyEdit(next);
   });
@@ -1040,8 +1131,17 @@ async function runAnalysis(mode,local) {
   const n=state.reviews.length;
   const message=mode==='track' ? tr(n?'checkTracking':'finishedTracking',{n}) : mode==='mask'
     ? tr('faceCount',{n:report.faces.filter(item=>item.boxes.length).length,total:report.faces.length}) : tr('motionDone');
-  if (usedPattern) showToast(tr('patternFallback'),{duration:6000});
-  else showToast(message,{tone:'success'});
+  const preview=mobile.matches && mode==='track' && state.view==='source' ? {
+    actionLabel:tr('preview'),onAction:()=>{
+      if (!isReady()) return;
+      showView('result');
+      $('.view-switch [data-view=result]').focus({preventScroll:true});
+      if (!$('#editor').classList.contains('expanded')) bringToTop($('#viewer'));
+    }
+  } : {};
+  if (usedPattern) showToast(tr('patternFallback'),{duration:6000,...preview});
+  else if (quick) showToast(tr('quickDone'),{duration:5000,...preview});
+  else showToast(message,{tone:'success',...preview});
   return true;
 }
 $('#track').onclick=()=>runAnalysis('track',!!active().path.length);
@@ -1151,8 +1251,13 @@ function renderAvailability() {
     s.stabilize>0 && !covered(p.motion,.3) ? 'noMotion' :
     s.audio && state.media.plan==='unsupported' ? 'unsupported' :
     state.supported===null ? 'checking' : !state.supported ? 'noEncoder' : '';
-  $('#exportIssue').hidden=!issue;
+  $('#exportHelp').hidden=!issue;
   setText('#exportIssue',issue ? tr(issue) : '');
+  const action={noSubject:'chooseSubject',allCut:'checkRange',noFaces:'openFraming',noMotion:'openFraming',
+    unsupported:'checkAudio',noEncoder:s.quality>720?'checkQuality':''}[issue];
+  $('#resolveIssue').hidden=!action;
+  $('#resolveIssue').dataset.issue=issue;
+  setText('#resolveIssue span',action?tr(action):'');
   const compatible=(!!state.media.reader && !state.media.reader.software) || state.supported==='software' ||
     state.media.unavailableEncoders?.has(JSON.stringify(config));
   $('#compatNote').hidden=!compatible;
@@ -1161,6 +1266,31 @@ function renderAvailability() {
   $('#trial').disabled=!!issue;
   setText('#export span',state.batch ? tr('makeBatch',{n:subjects.length}) : tr('makeVideo'));
 }
+// Go to the relevant setting without changing the user's choices or
+// starting an analysis. For batches, select the actual empty clip.
+$('#resolveIssue').onclick=()=>{
+  if (!isReady()) return;
+  const issue=$('#resolveIssue').dataset.issue;
+  if (issue==='noSubject') return goToPosition();
+  let target;
+  if (issue==='allCut') {
+    const p=state.project;
+    const empty=subjectsToExport().find(s=>spanDuration(keptSpans(s,p.start,p.end))<EPS);
+    if (empty) selectSubject(empty.id);
+    selectTab('subjects',false);
+    $('.trim-details').open=true;
+    target=$('.trim-details summary');
+  } else if (issue==='noFaces' || issue==='noMotion') {
+    selectTab('framing',false);
+    target=$(issue==='noFaces'?'#scanFaces':'#scanMotion');
+  } else if (issue==='unsupported' || issue==='noEncoder') {
+    target=$(issue==='unsupported'?'#audio':'#quality');
+  }
+  if (target) {
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center',behavior:'instant'});
+  }
+};
 async function probeQuality(media) {
   if (!media) return;
   const token=++state.probe;
@@ -1345,3 +1475,4 @@ window.addEventListener('pagehide',event=>{
   }
 });
 if (!state.warning) setPhase('empty');
+const delivery=startDelivery();

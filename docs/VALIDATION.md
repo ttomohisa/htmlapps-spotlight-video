@@ -38,6 +38,15 @@ The review uses the [Browser Kitty Guide](https://github.com/ttomohisa/browser-k
 | 20–23 | Check keyboard operation, focus return, Japanese and English, licence scrolling, version copying and the manual fallback. Inspect the model, example and library notices in Help. |
 | 3, 4, 24–28, 30, 38, 47 | Open the HTML offline, block post-load requests, check the CSP, embedded models, WebAssembly, screenshots, notices, version, source archive and byte-identical readable output. The Windows launcher opens an existing local build without a web server. |
 
+### Slow and interrupted startup
+
+`tests/starter-behavior.browser.cjs` runs `tests/startup.browser.cjs` in all three engines. To isolate these checks, build first and run `node tests/startup.browser.cjs` with the corresponding `BK_BROWSER`. A loopback server writes the single document in controlled increments. The tests intercept no media or asset requests and assert that the only HTTP request is the navigation.
+
+1. Pause at 70,000 bytes and check the brand, loading state and absence of unlabelled actions. Advance the wall clock to test the 12-second recovery action. At 2% of the readable file, check the poster, video picker, language switch and Help. Cancel an early sample request.
+2. At 8%, check video support and open a queued user file in Chromium. At 26%, use the sample while the page is still loading. At 80%, check the measured payload percentage, pattern shortcut, unchanged tracker preference, preview and reload confirmation. Complete the document and check that the edit survives.
+3. In another transfer, queue the sample early and allow it to open without a second tap. Interrupt a face scan before the detector arrives. Check that the mask remains off, that the video is available and that the reload action has focus. Test a saved English preference in the packed loader and recovery from three truncated documents.
+4. With a completed file, activate Review by keyboard and check that it moves to the weakest frames and wraps. Verify shortcuts to the subject, shake control and trim range, plus the next export action above the mobile navigation in both languages.
+
 ### Android black-screen regression
 
 1. In Chromium, emulate a Pixel 7 using a 414 × 786 viewport and a 2.2 device scale factor. Load one HTTPS document and go offline. `tests/black-video.cjs` makes every video element or VideoFrame drawn onto a canvas produce black pixels without throwing. This reproduces the reported symptom on the previous build. The exact failure on the physical phone remains unconfirmed.

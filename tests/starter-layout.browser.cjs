@@ -236,6 +236,12 @@ async function table(page){
           assert.ok(Math.abs(c.x+c.width/2-width/2)<2,'preview centred at '+width);
           const nav=await page.locator('#tabs').boundingBox();
           assert.ok(Math.abs(nav.y+nav.height-height)<=1);
+          if (tab==='exporting') {
+            const action=await page.locator('#resolveIssue').boundingBox();
+            const header=await page.locator('header').boundingBox();
+            assert.ok(action && action.height>=44 && action.y>=header.y+header.height-1 &&
+              action.y+action.height<=nav.y+1,'the next export action must fit between header and navigation at '+width);
+          }
         }
       }
       await page.locator('#outputFilename').fill('');

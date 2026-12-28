@@ -146,9 +146,11 @@ async function checkFile(page) {
   assert.doesNotMatch(baseline.file.data.toString(),/embedding|landmarks|data:video|signature|base64/);
   const reviews=page.locator('#reviewList .event');
   // A successful track can have no uncertain intervals. In this case
-  // import one low-confidence point to exercise the same review controls.
+  // import two weak points so the shortcut can advance and wrap around.
   if (!await reviews.count()) {
     assert.ok(await page.locator('#review').isHidden());
+    assert.ok(await page.locator('#reviewLegend').isHidden());
+    sub.path.find(p=>Math.abs(p.t-2)<.04).c=.2;
     sub.path.find(p=>Math.abs(p.t-4)<.04).c=.2;
     await page.locator('#projectInput').setInputFiles({name:'review.spotlight.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(baseline.object))});
@@ -157,11 +159,23 @@ async function checkFile(page) {
   }
   const n=await reviews.count();
   const start=Number(await reviews.first().getAttribute('data-a'));
+  const shortcut=page.locator('#reviewLegend');
+  assert.ok(await shortcut.isVisible());
+  assert.ok((await shortcut.innerText()).includes(String(n)));
+  await seek(page,0);
+  for (let i=0;i<=Math.min(n,2);i++) {
+    const row=reviews.nth(i%n);
+    await shortcut.press('Enter');
+    await page.waitForFunction(()=>document.querySelector('#viewer').getAttribute('aria-busy')!=='true');
+    assert.ok(await row.evaluate(el=>el.classList.contains('active')),'review shortcut should advance to the next weak interval');
+    assert.ok(await page.locator('#sourceCanvas').evaluate(el=>el===document.activeElement));
+  }
   await reviews.first().locator('.tool').first().click();
   await page.waitForFunction(a=>+document.querySelector('#seek').value>=a*30 &&
     document.querySelector('#viewer').getAttribute('aria-busy')!=='true',start);
   await reviews.first().locator('.tool').last().click();
   assert.equal(await reviews.count(),n-1);
+  assert.equal(await shortcut.isHidden(),n===1);
   await page.locator('#undo').click();
   assert.equal(await reviews.count(),n);
   assert.ok(await page.locator('#redo').isEnabled());
@@ -474,12 +488,43 @@ async function checkCompressed(browser){
     await page.mouse.click(r.x+r.width*.26,r.y+r.height/2);
     await page.waitForFunction(()=>Math.abs(+document.querySelector('#seek').value-62)<3);
     await seek(page,0);
+    await page.locator(tab('exporting')).tap();
+    const resolve=page.locator('#resolveIssue');
+    assert.equal(await resolve.getAttribute('data-issue'),'noSubject');
+    assert.ok(await page.locator('#export').isDisabled());
+    await resolve.tap();
+    assert.ok(await page.locator('#sourceCanvas').isVisible());
+    assert.ok(await page.locator('#sourceCanvas').evaluate(e=>e===document.activeElement &&
+      e.getBoundingClientRect().bottom<document.querySelector('#tabs').getBoundingClientRect().top));
     await page.locator('#sourceCanvas').focus();
     await page.keyboard.press('ArrowLeft');
     await page.locator('#keyframe').tap();
     assert.ok(await page.locator('#saveProject').isEnabled(),'manual position after a rapid scrub');
     assert.ok(await page.locator('#demoCue').isHidden());
     await page.locator(tab('framing')).tap();
+    // A gesture can switch tabs before the final change event on a slider.
+    await page.locator('#stabilize').evaluate(el=>{
+      el.value='33';
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await page.locator(tab('exporting')).tap();
+    assert.equal(await resolve.getAttribute('data-issue'),'noMotion');
+    await resolve.tap();
+    assert.ok(await page.locator('#scanMotion').evaluate(e=>e===document.activeElement));
+    assert.ok(await page.locator('#busy').isHidden(),'the shortcut must not start processing');
+    await put(page,'#stabilize',0);
+    await page.locator(tab('subjects')).tap();
+    await page.locator('#missing').tap();
+    await page.locator('#absence').selectOption('cut');
+    await page.locator(tab('exporting')).tap();
+    assert.equal(await resolve.getAttribute('data-issue'),'allCut');
+    await resolve.tap();
+    assert.ok(await page.locator('#trimReset').isVisible());
+    await page.locator('#removeGap').tap();
+    await page.locator(tab('exporting')).tap();
+    assert.ok(await resolve.isHidden());
+    await page.locator(tab('framing')).tap();
+    console.log(engine+' verified direct links from export issues without changing editing choices');
     const overview=page.locator('#pickOverview');
     for (const [ratio,x,y] of [['9:16',.72,.59],['16:9',.24,.61]]) {
       await page.locator(option('ratio',ratio)).tap();
@@ -622,6 +667,7 @@ async function checkRestrictedViewer(browser) {
 (async()=>{
   const browser=await require('playwright')[engine].launch();
   try{
+    await require('./startup.browser.cjs')(browser);
     const context=await browser.newContext({viewport:{width:1360,height:900},acceptDownloads:true});
     try {
       const page=await context.newPage();

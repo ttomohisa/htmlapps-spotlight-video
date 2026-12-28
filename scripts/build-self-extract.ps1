@@ -115,12 +115,24 @@ try {
 $sourceSha256 = Get-Sha256Hex $inputBytes
 $gzipSha256 = Get-Sha256Hex $compressedBytes
 $payloadBase64 = [Convert]::ToBase64String($compressedBytes)
-$encodedAppName = ConvertTo-AsciiHtmlText $AppName
 $encodedAppNameJa = ConvertTo-AsciiHtmlText $AppNameJa
+if ($AppNameJa -ne $AppName) { $encodedAppNameJa += " / " + (ConvertTo-AsciiHtmlText $AppName) }
 $faviconTag = Get-EmbeddedFaviconTag $inputHtml
 $sourceBytes = $inputBytes.Length
 $gzipBytes = $compressedBytes.Length
 
+# The same early guard handles stalled and interrupted transfers in both
+# variants. HTML character references do not work inside a script element.
+$sourceRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "src"
+$startupCss = [IO.File]::ReadAllText((Join-Path $sourceRoot "startup.css"), [Text.Encoding]::UTF8)
+$startupHtml = [IO.File]::ReadAllText((Join-Path $sourceRoot "startup.html"), [Text.Encoding]::UTF8)
+$scriptOffset = $startupHtml.IndexOf('<script data-startup>', [StringComparison]::Ordinal)
+if ($scriptOffset -lt 0) { throw "Missing early startup script" }
+$startup = ConvertTo-AsciiHtmlFragment $startupHtml.Substring(0, $scriptOffset)
+$startup += [regex]::Replace($startupHtml.Substring($scriptOffset), '[^\x00-\x7f]', {
+  param($m)
+  return '\u{0:x4}' -f [int][char]$m.Value
+})
 $wrapper = @"
 <!doctype html>
 <html lang="ja">
@@ -134,46 +146,39 @@ $wrapper = @"
   <meta name="self-extract-gzip-sha256" content="$gzipSha256">
   <meta name="self-extract-source-bytes" content="$sourceBytes">
   <meta name="self-extract-gzip-bytes" content="$gzipBytes">
-  <title>$encodedAppNameJa / $encodedAppName</title>
+  <meta name="theme-color" content="#f5f5f2">
+  <title>$encodedAppNameJa</title>
   $faviconTag
   <style>
-    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; color: #24342f; background: #f6f8f7; }
-    main { width: min(32rem, calc(100% - 2rem)); text-align: center; }
-    .spinner { width: 2rem; height: 2rem; margin: 0 auto 1rem; border: .2rem solid #d8dfdc; border-top-color: #47685d; border-radius: 50%; animation: spin .8s linear infinite; }
-    h1 { margin: 0 0 .5rem; font-size: 1rem; }
-    p { margin: .35rem 0; font-size: .875rem; line-height: 1.6; color: #66736e; }
-    pre { display: none; margin-top: 1rem; padding: .75rem; overflow: auto; text-align: left; white-space: pre-wrap; border: 1px solid #d8dfdc; border-radius: .5rem; background: #fff; color: #9b2c2c; }
-    body.failed .spinner { display: none; }
-    body.failed pre { display: block; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    :root { color-scheme:light;--text:#20211f;--accent:#16624f;--muted:#666963;--danger:#b3261e;
+      background:#f5f5f2;color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    * { box-sizing:border-box; }
+    body { margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center; }
+    main { width:min(390px,100% - 32px);padding:23px;border-radius:14px;border:1px solid #dadbd6;background:white; }
+    .brand { display:flex;align-items:center;gap:10px; }
+    img { border-radius:10px; }
+    h1 { font-size:17px;margin:0; }
+    $startupCss
+    #startup { margin-bottom:0; }
   </style>
 </head>
-<body>
+<body data-starting="packed">
   <main>
-    <div class="spinner" aria-hidden="true"></div>
-    <h1>&#x30A2;&#x30D7;&#x30EA;&#x3092;&#x5C55;&#x958B;&#x3057;&#x3066;&#x3044;&#x307E;&#x3059; / Unpacking the app</h1>
-    <p>&#x3053;&#x306E;&#x51E6;&#x7406;&#x306F;&#x7AEF;&#x672B;&#x5185;&#x3067;&#x884C;&#x308F;&#x308C;&#x3001;&#x5916;&#x90E8;&#x901A;&#x4FE1;&#x306F;&#x767A;&#x751F;&#x3057;&#x307E;&#x305B;&#x3093;&#x3002;</p>
-    <p>The compressed single-file app is being restored locally.</p>
-    <p>&#x5916;&#x90E8;&#x901A;&#x4FE1;&#x306F;&#x3042;&#x308A;&#x307E;&#x305B;&#x3093;&#x3002; / No network request is made.</p>
-    <pre id="error" role="alert"></pre>
+    <div class="brand"><img id="packedIcon" width="34" height="34" alt=""><h1 id="brandName">$encodedAppNameJa</h1></div>
+    $startup
   </main>
   <div id="self-extract-payload" hidden>$payloadBase64</div>
   <script>
   (() => {
     "use strict";
 
-    const fail = (error) => {
-      document.body.classList.add("failed");
-      const detail = error instanceof Error ? error.name + ": " + error.message : String(error);
-      document.getElementById("error").textContent =
-        "\u5c55\u958b\u306b\u5931\u6557\u3057\u307e\u3057\u305f\u3002\u5bfe\u5fdc\u30d6\u30e9\u30a6\u30b6\u30fc\u3067\u958b\u3044\u3066\u304f\u3060\u3055\u3044\u3002\n" +
-        "Failed to unpack the application. Try the standard HTML file in your browser.\n\n" + detail;
-      console.error(error);
-    };
+    document.dispatchEvent(new Event("spotlight:unpack"));
 
     const decodeBase64 = (base64) => {
-      const clean = base64.replace(/\s+/g, "");
+      if (typeof Uint8Array.fromBase64 === "function") {
+        return new Blob([Uint8Array.fromBase64(base64)], { type: "application/gzip" });
+      }
+      const clean = base64;
       const byteChunks = [];
       const base64ChunkSize = 32768;
       for (let offset = 0; offset < clean.length; offset += base64ChunkSize) {
@@ -205,7 +210,10 @@ $wrapper = @"
     };
 
     const unpack = async () => {
-      const payload = document.getElementById("self-extract-payload").textContent;
+      const node = document.getElementById("self-extract-payload");
+      const payload = node.textContent;
+      node.remove();
+      if (payload.length !== 4 * Math.ceil($gzipBytes / 3)) throw new Error("Incomplete HTML");
       const html = await expand(decodeBase64(payload));
 
       if (!/^\s*<!doctype html>/i.test(html)) {
@@ -217,10 +225,9 @@ $wrapper = @"
       document.close();
     };
 
-    unpack().catch(fail);
+    unpack().catch(() => document.dispatchEvent(new Event("spotlight:unpack-failed")));
   })();
   </script>
-  <noscript>JavaScript is required to unpack this self-extracting HTML file.</noscript>
 </body>
 </html>
 "@
