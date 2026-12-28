@@ -49,6 +49,7 @@ Each source change invalidates outstanding jobs, player callbacks, seeks, thumbn
 ## Acceptance
 
 - Pause delivery of the readable HTML at 2%, 8%, 26% and 80%. Check visible labels, help, cancellation, early video use and the sample before completion. Test the packed loader and interrupted documents. On phones, keep the next export action clear of the bottom bar. The timeline review shortcut should visit weak frames in sequence and wrap to the first.
+- Show the first picture before reading thumbnails. Let the user pause and switch mobile views while the sample decodes. Keep opening cancellable and preserve the exact frame when the decoder worker fails. Defer the first video encoder check until an edit or output setting needs it.
 - Keep the two distribution files below 25 MiB. The root `spotlight-video.html` is byte-identical to `dist/index.html`. The self-extractor recreates the same document and uses the same canonical SVG. Preserve version, build timestamp, source link, notices and clipboard fallback.
 - Test direct file access, a single-document HTTPS scenario and blocked storage. No post-load HTTP(S) requests are allowed in the core workflow. Enforce `connect-src 'none'`.
 - Check 320, 390, 820, 821 and 1360 CSS pixels and short landscape, keyboard and touch, language changes during editing, empty and corrupt input, cancellation, history, corrected tracking, output contents, edited filenames and project recovery. Run all three browser engines. Report physical-device and precision limits separately.

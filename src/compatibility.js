@@ -82,8 +82,7 @@ function demoParameterSets(description) {
 // build checks the binary digest before embedding it. The short symbols
 // are that exact version's exports. It only needs heap growth and memcpy.
 // Instantiate from bytes so no second JS module or blob URL is needed.
-async function createDemoDecoder() {
-  const module=await WebAssembly.compile(StandaloneAssets.bytes('demodecoder','main'));
+function createDemoDecoder(module) {
   const imports={a:{
     a(requested) {
       const size=requested>>>0;
@@ -101,6 +100,120 @@ async function createDemoDecoder() {
     new WebAssembly.Instance(module,imports).exports;
   initialize();
   return {memory,init,malloc,free,decode,shutdown,allocate,release};
+}
+function demoFrames({module,units,w,h,capacity}) {
+  const api=createDemoDecoder(module);
+  const context=api.allocate(), input=api.malloc(capacity), result=api.malloc(12);
+  if (!context || !input || !result || api.init(context,0)!==0) throw Error('decodeFailed');
+  let current=-1;
+  return {
+    draw(index,data) {
+      // Reuse reference pictures for consecutive frames. A random seek
+      // starts at the previous IDR. Keep just one converted display frame.
+      const start=units[index].key;
+      if (current>=index || current<start) current=start-1;
+      while (current<index) {
+        const packet=units[current+1].data;
+        new Uint8Array(api.memory.buffer,input,packet.length).set(packet);
+        if (api.decode(context,input,packet.length,result,result+4,result+8)!==1)
+          throw Error('decodeFailed');
+        current++;
+      }
+      // Decoding may grow memory and invalidate earlier views.
+      const buffer=api.memory.buffer;
+      const [base,stride,rows]=new Uint32Array(buffer,result,3);
+      demoPixels({width:w,height:h,data},new Uint8Array(buffer),base,stride,rows);
+    },
+    dispose() {
+      api.shutdown(context);
+      api.release(context);
+      api.free(input);
+      api.free(result);
+    }
+  };
+}
+function demoThread() {
+  let decoder;
+  self.onmessage=({data:{source,index,pixels}})=>{
+    try {
+      if (source) decoder=demoFrames(source);
+      decoder.draw(index,pixels);
+      self.postMessage(pixels,[pixels.buffer]);
+    } catch { self.postMessage(null); }
+  };
+}
+// Playback, seeks, thumbnails and export share one decoder. Pass the
+// compiled module and the bundled packets only once. Transfer the same
+// RGBA buffer in both directions and serialize access while it is detached.
+function demoPictures(source,signal) {
+  const {w,h}=source;
+  let image=new ImageData(w,h),current=-1,closed=false;
+  let worker,url,pending,local,started=false;
+  function stopWorker() {
+    worker?.terminate();
+    worker=null;
+    if (url) URL.revokeObjectURL(url);
+    url=null;
+    pending?.(null);
+  }
+  if (typeof Worker==='function') {
+    try {
+      const code=[createDemoDecoder,demoFrames,demoPixels].join('\n')+'\n('+demoThread.toString()+')();';
+      url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      worker=new Worker(url,{name:'spotlight-sample'});
+      worker.onmessage=({data})=>pending?.(data);
+      worker.onerror=event=>{event.preventDefault();stopWorker();};
+      worker.onmessageerror=stopWorker;
+    } catch { stopWorker(); }
+  }
+  function request(index) {
+    return new Promise(resolve=>{
+      // Some file viewers allow worker construction but never deliver a
+      // reply. Opening the sample must remain cancellable in this state.
+      const timeout=setTimeout(stopWorker,4000);
+      pending=frame=>{
+        clearTimeout(timeout);
+        signal.removeEventListener('abort',stopWorker);
+        pending=null;
+        resolve(frame);
+      };
+      signal.addEventListener('abort',stopWorker,{once:true});
+      try {
+        const pixels=image.data;
+        worker.postMessage({source:started?null:source,index,pixels},[pixels.buffer]);
+        started=true;
+      } catch { stopWorker(); }
+    });
+  }
+  return {
+    async get(index) {
+      if (closed || signal.aborted) throw new DOMException('Cancelled','AbortError');
+      if (current===index) return image;
+      if (worker) {
+        const data=await request(index);
+        if (closed || signal.aborted) throw new DOMException('Cancelled','AbortError');
+        if (data instanceof Uint8ClampedArray && data.length===w*h*4) image=new ImageData(data,w,h);
+        else {
+          // Recover the requested frame locally even after a failed transfer.
+          stopWorker();
+          image=new ImageData(w,h);
+        }
+      }
+      if (!worker) {
+        local??=demoFrames(source);
+        local.draw(index,image.data);
+      }
+      current=index;
+      return image;
+    },
+    dispose() {
+      if (closed) return;
+      closed=true;
+      stopWorker();
+      local?.dispose();
+      source.units.length=0;
+    }
+  };
 }
 // Some mobile video decoders report success but supply black pixels to
 // drawImage(), including on seeks. The built-in, silent clip uses a single
@@ -137,52 +250,33 @@ async function demoReader(media,signal) {
   }
   if (units.length!==frames.length) throw Error('decodeFailed');
 
-  const api=await createDemoDecoder();
+  const module=await WebAssembly.compile(StandaloneAssets.bytes('demodecoder','main'));
   abortIf(signal);
-  const context=api.allocate(), input=api.malloc(capacity), result=api.malloc(12);
-  if (!context || !input || !result || api.init(context,0)!==0) throw Error('decodeFailed');
-  const image=new ImageData(w,h);
+  const pictures=demoPictures({module,units,w,h,capacity},signal);
   const surface=newCanvas(w,h);
   const pixels=surface.getContext('2d',{alpha:false,willReadFrequently:true});
-  let current=-1,closed=false;
+  let queue=Promise.resolve();
   return {
     software:true,keyframes,
     read(canvas,time,signal,index) {
-      if (closed || signal?.aborted) throw new DOMException('Cancelled','AbortError');
-      if (current!==index) {
-        // Sequential reads reuse the last reference frame. A random
-        // seek starts at the preceding IDR, without caching raw frames.
-        const start=units[index].key;
-        if (current>=index || current<start) current=start-1;
-        while (current<index) {
-          const {data}=units[current+1];
-          new Uint8Array(api.memory.buffer,input,data.length).set(data);
-          if (api.decode(context,input,data.length,result,result+4,result+8)!==1)
-            throw Error('decodeFailed');
-          current++;
+      const task=queue.then(async()=>{
+        if (signal) abortIf(signal);
+        const image=await pictures.get(index);
+        if (signal) abortIf(signal);
+        const dest=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+        // Preview and export use the real dimensions. Only the timeline and
+        // analysis canvases need an intermediate surface for scaling.
+        if (canvas.width===w && canvas.height===h) dest.putImageData(image,0,0);
+        else {
+          pixels.putImageData(image,0,0);
+          dest.drawImage(surface,0,0,canvas.width,canvas.height);
         }
-        // Decoding may grow memory and invalidate earlier views.
-        const buffer=api.memory.buffer;
-        const [base,stride,rows]=new Uint32Array(buffer,result,3);
-        demoPixels(image,new Uint8Array(buffer),base,stride,rows);
-      }
-      const dest=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
-      // The preview and export use the real dimensions. Only the timeline
-      // and analysis canvases need an intermediate surface for scaling.
-      if (canvas.width===w && canvas.height===h) dest.putImageData(image,0,0);
-      else {
-        pixels.putImageData(image,0,0);
-        dest.drawImage(surface,0,0,canvas.width,canvas.height);
-      }
+      });
+      queue=task.catch(()=>{});
+      return task;
     },
     dispose() {
-      if (closed) return;
-      closed=true;
-      api.shutdown(context);
-      api.release(context);
-      api.free(input);
-      api.free(result);
-      units.length=0;
+      pictures.dispose();
       canvasSize(surface,1,1);
     }
   };

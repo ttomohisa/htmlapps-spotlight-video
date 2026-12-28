@@ -41,7 +41,7 @@ The browser stores language and settings and may keep a temporary edit in this t
 
 ## Browser support
 
-**Try the sample** reads a silent 3D performance with a decoder included in the HTML. Original, Preview and the timeline can show the dancers even if the device returns black video frames. The formats you can open from your own files depend on your device.
+**Try the sample** reads a silent 3D performance with a decoder included in the HTML. Original, Preview and the timeline can show the dancers even if the device returns black video frames. Where supported, a worker reads the frames so the controls remain available for pausing and switching views. The formats you can open from your own files depend on your device.
 
 Use a current desktop or phone browser. Start with an H.264 MP4 your device can play. The app opens MP4, MOV and WebM and writes H.264 MP4. Without WebCodecs it can read frames using the browser's video player and encode with the bundled WebAssembly module. If **Export** indicates compatibility mode, try a three-second 720p export first. Seek accuracy, processing time, codecs and audio support vary by device. See [tested environments](docs/VALIDATION.md).
 

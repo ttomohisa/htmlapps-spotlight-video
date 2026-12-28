@@ -319,9 +319,44 @@ async function checkBlackVideo(browser) {
         route.fulfill({path:path.join(__dirname,'../dist/index.html'),contentType:'text/html; charset=utf-8'}) : route.abort();
     });
     await page.addInitScript(require('./black-video.cjs'));
+    await page.addInitScript(()=>{
+      const probe=window.sampleProbe={hold:true,lost:false,replies:0,stops:0,waiting:false,encoders:0};
+      if (globalThis.VideoEncoder) {
+        const query=VideoEncoder.isConfigSupported.bind(VideoEncoder);
+        VideoEncoder.isConfigSupported=config=>{probe.encoders++;return query(config);};
+      }
+      const WorkerBase=Worker;
+      window.Worker=class extends WorkerBase {
+        constructor(url,options) {
+          super(url,options);
+          this.sample=options?.name==='spotlight-sample';
+          if (this.sample) this.addEventListener('message',()=>probe.replies++);
+        }
+        postMessage(message,transfer) {
+          if (this.sample && probe.hold) {probe.waiting=true;return;}
+          if (this.sample && probe.lost) {
+            // Lose a reply after the page has handed its pixels to a worker.
+            structuredClone(message,{transfer});
+            queueMicrotask(()=>this.dispatchEvent(new MessageEvent('messageerror')));
+            return;
+          }
+          super.postMessage(message,transfer);
+        }
+        terminate() { if (this.sample) probe.stops++;super.terminate(); }
+      };
+    });
     await page.goto(url,{timeout:60000});
     await context.setOffline(true);
+    // Cancel during the first picture, then reopen without a stale reply.
+    await page.locator('#demoButton').tap();
+    await page.waitForFunction(()=>window.sampleProbe.waiting);
+    await page.locator('#stop').tap();
+    await page.waitForSelector('body[data-phase=empty]');
+    assert.equal(await page.evaluate(()=>window.sampleProbe.stops),1);
+    await page.evaluate(()=>{window.sampleProbe.hold=false;});
     await openDemo(page);
+    assert.ok(await page.evaluate(()=>window.sampleProbe.replies>0));
+    assert.equal(await page.evaluate(()=>window.sampleProbe.encoders),0,'first paint must not probe an encoder');
     const picture=id=>page.locator(id).evaluate(c=>c.toDataURL('image/jpeg',.35).slice(-5000));
     const source=()=>picture('#sourceCanvas');
     const initial=await source();
@@ -383,10 +418,20 @@ async function checkBlackVideo(browser) {
       assert.ok(point && Math.abs(point.x-x)<.09 && point.y<.47,
         'face selection lost the third dancer at frame '+frame);
     }
+    assert.ok(await page.evaluate(()=>!globalThis.VideoEncoder || window.sampleProbe.encoders>0));
+    await seek(page,68);
+    const beforeLoss=await views();
+    await page.evaluate(()=>{window.sampleProbe.lost=true;});
+    await seek(page,139);
+    assert.equal(await page.evaluate(()=>window.sampleProbe.stops),2);
+    await checkPictures(page);
+    await seek(page,68);
+    assert.deepEqual(await views(),beforeLoss,'in-page decoder must paint the same picture after worker loss');
     assert.equal(await page.evaluate(()=>window.badDraws),0,'sample must not depend on device video surfaces');
     assert.deepEqual(errors,[]);
     assert.deepEqual(calls,[url]);
     console.log('Android Chrome emulation verified sample pictures and strip at 00:02.26 with black device video surfaces');
+    console.log('Verified sample worker cancellation, recovery after transfer and deferred encoder checks');
   } finally {await context.close();}
 }
 async function checkHosted(browser) {

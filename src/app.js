@@ -25,7 +25,11 @@ function clock(seconds,precise=false) {
   return left+':'+pad(s%60)+(precise ? '.'+pad(units%100) : '');
 }
 const intervalLabel = (a,b) => clock(a,true)+' – '+clock(b,true);
-const approximateSize = size => (size/1000000).toLocaleString(language,{maximumFractionDigits:1});
+function approximateSize(bytes) {
+  // Avoid initializing locale formatting on the first frame of a short clip.
+  const mb=Math.round(bytes/100000)/10;
+  return mb<1000 ? String(mb) : mb.toLocaleString(language);
+}
 function element(tag,css,text) {
   const el=document.createElement(tag);
   if (css) el.className=css;
@@ -107,6 +111,9 @@ function applyEdit(p,{record=true,fix=false,saveSettings=false,light=false}={}) 
     syncControls();updateFrame();
     $('#undo').disabled=!changes.canUndo;$('#redo').disabled=!changes.canRedo;
   } else refresh();
+  // A fresh video cannot be exported before the first position is set.
+  // Probing even an unused encoder can stall first paint on a slow phone.
+  if (active().anchors.length && !state.media.encoderChecked) probeQuality(state.media);
 }
 function moveHistory(redo) {
   if (!isReady() || (redo ? !changes.canRedo : !changes.canUndo)) return;
@@ -251,6 +258,7 @@ function resetSource() {
   state.media?.dispose();
   clearTimeout(state.drafts);changes.clear();AppToast.dismiss();
   state.thumbs.clear();
+  delete $('#strip').dataset.ready;
   discardResults();
   if (state.picture) canvasSize(state.picture,1,1);
   Object.assign(state,{media:null,project:null,picture:null,camera:null,dirty:false,localFix:false,
@@ -302,8 +310,12 @@ async function chooseMedia(file,demo=false) {
   if (!ok) return;
   const token=state.generation;
   const media=state.media;
-  void filmstrip(media,token);
-  probeQuality(media);
+  // Paint the first frame before reading the timeline thumbnails.
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if (state.generation!==token || state.media!==media) return;
+    clearTimeout(stripTimer);
+    void filmstrip(media,token);
+  },0));
   window.scrollTo({top:0,behavior:'instant'});
   let existing;
   try { existing=readProject(sessionStorage.getItem(draftKey)||'',media); } catch { /* no matching draft */ }
@@ -407,7 +419,7 @@ function drawSource() {
 const overview=$('#pickOverview');
 let positionedLayout=null;
 function positionOverview() {
-  if (!state.camera || overview.hidden) return;
+  if (!state.camera || overview.hidden || (mobile.matches && state.view==='source')) return;
   const canvas=$('#resultCanvas');
   const image=canvas.getBoundingClientRect();
   // A hidden mobile view has no CSS box. Its zero size must not replace
@@ -777,7 +789,7 @@ function selectTab(key,scroll=true) {
   for (const panel of all('[data-mobile-page]')) panel.hidden=panel.dataset.mobilePage!==key;
   showView(key==='subjects' ? 'source' : 'result');
   if (!scroll || !state.media) return;
-  // The encoder is checked on load, on settings changes and before export.
+  // Check the encoder on the first position, settings changes and export.
   // Avoid flashing "checking" over a known result on every tab switch.
   if (key==='exporting') {
     if (state.supported===false) probeQuality(state.media);
@@ -1293,6 +1305,7 @@ $('#resolveIssue').onclick=()=>{
 };
 async function probeQuality(media) {
   if (!media) return;
+  media.encoderChecked=true;
   const token=++state.probe;
   state.supported=null;renderAvailability();
   const s=state.project.settings;

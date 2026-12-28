@@ -15,7 +15,7 @@ Security fixes target the latest Spotlight Video on the default branch. Report s
 
 The readable file can accept a selection while other parts of that same HTML are arriving. Only the original document supplies the decoder, sample and model data. Each part must match the expected order, Base64 alphabet and encoded length. These structural checks detect incomplete delivery. Use the release checksums to verify the integrity of the full file. A cancelled wait cannot open a video or start analysis later. The optional early pattern tracker is unavailable for operations requiring face blur.
 
-The embedded H.264 decoder reads only the bundled silent stage example. Its input comes from the checked asset behind **Try the sample**. Opening a file with the same name, picking a file with the same content or importing an edit cannot route user bytes through that decoder.
+The embedded H.264 decoder reads only the bundled silent stage example. Its input comes from the checked asset behind **Try the sample**. Opening a file with the same name, picking a file with the same content or importing an edit cannot route user bytes through that decoder. Its dedicated worker receives the compiled decoder, the prepackaged sample packets and one transferable pixel buffer. A failed worker returns control to the same decoder in the page. Closing the sample terminates the worker and releases its blob URL.
 
 The compatibility path plays the selected local Blob in a separate muted video element and reads frames using a canvas. The bundled software encoder and local gzip and SHA-256 libraries do not require a network connection. A browser lacking AI support can fall back to tracking patterns. This fallback never disables an active face mask.
 
