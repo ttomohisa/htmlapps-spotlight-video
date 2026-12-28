@@ -1,4 +1,135 @@
 {
   "$schema": "./schemas/dependencies.schema.json",
-  "dependencies": []
+  "dependencies": [
+    {
+      "id": "media",
+      "package": "mediabunny",
+      "version": "1.66.8",
+      "license": "MPL-2.0",
+      "homepage": "https://mediabunny.dev/",
+      "updates": {
+        "policy": "patch"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "dist/bundles/mediabunny.min.cjs",
+          "mime": "text/javascript",
+          "compression": "gzip",
+          "stripSourceMapComment": true
+        }
+      ]
+    },
+    {
+      "id": "demodecoder",
+      "package": "tinyh264",
+      "version": "0.0.7",
+      "license": "Apache-2.0",
+      "homepage": "https://github.com/udevbe/tinyh264",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "es/TinyH264.js",
+          "extractInlineWasmSha256": "bfa03bdad85221513cde143b51207a82e45420901184394e67bb66e2f95285bd",
+          "mime": "application/wasm",
+          "compression": "none"
+        }
+      ]
+    },
+    {
+      "id": "ort",
+      "package": "onnxruntime-web",
+      "version": "1.22.0",
+      "license": "MIT",
+      "homepage": "https://onnxruntime.ai/",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "loader",
+          "path": "dist/ort.wasm.min.js",
+          "mime": "text/javascript",
+          "compression": "gzip",
+          "stripSourceMapComment": true
+        },
+        {
+          "key": "glue",
+          "path": "dist/ort-wasm-simd-threaded.mjs",
+          "mime": "text/javascript",
+          "compression": "gzip",
+          "stripSourceMapComment": true
+        },
+        {
+          "key": "wasm",
+          "path": "dist/ort-wasm-simd-threaded.wasm",
+          "mime": "application/wasm",
+          "compression": "gzip"
+        }
+      ]
+    },
+    {
+      "id": "avc",
+      "package": "h264-mp4-encoder",
+      "version": "2.0.0",
+      "license": "MIT",
+      "homepage": "https://github.com/TrevorSundberg/h264-mp4-encoder",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "simd",
+          "path": "dist/simd.wasm",
+          "mime": "application/wasm",
+          "compression": "gzip"
+        },
+        {
+          "key": "scalar",
+          "path": "dist/scalar.wasm",
+          "mime": "application/wasm",
+          "compression": "gzip"
+        }
+      ]
+    },
+    {
+      "id": "inflate",
+      "package": "fflate",
+      "version": "0.8.4",
+      "license": "MIT",
+      "homepage": "https://github.com/101arrowz/fflate",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "esm/browser.js",
+          "mime": "text/javascript",
+          "compression": "none"
+        }
+      ]
+    },
+    {
+      "id": "fingerprint",
+      "package": "js-sha256",
+      "version": "1.1.0",
+      "license": "MIT",
+      "homepage": "https://github.com/emn178/js-sha256",
+      "updates": {
+        "policy": "manual"
+      },
+      "assets": [
+        {
+          "key": "main",
+          "path": "build/sha256.min.js",
+          "mime": "text/javascript",
+          "compression": "gzip"
+        }
+      ]
+    }
+  ]
 }

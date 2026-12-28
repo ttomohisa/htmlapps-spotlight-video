@@ -1,0 +1,39 @@
+{
+  "assets": [
+    {
+      "key": "nanodet",
+      "path": "vendor/nanodet.onnx",
+      "mime": "application/octet-stream",
+      "compression": "gzip",
+      "sha256": "4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186"
+    },
+    {
+      "key": "yunet",
+      "path": "vendor/yunet.onnx",
+      "mime": "application/octet-stream",
+      "compression": "gzip",
+      "sha256": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0"
+    },
+    {
+      "key": "sface",
+      "path": "vendor/sface.onnx",
+      "mime": "application/octet-stream",
+      "compression": "gzip",
+      "sha256": "f40114bfd75760db5207aef0ed61e1279de471e400f0115869ffdcaaf0f77d56"
+    },
+    {
+      "key": "demo",
+      "path": "assets/stage-dance.mp4",
+      "mime": "video/mp4",
+      "compression": "none",
+      "sha256": "32094b47306046a754a027219a0567d269c3ab853a7555967ec59cf635b3a2a1"
+    },
+    {
+      "key": "poster",
+      "path": "assets/stage-dance.webp",
+      "mime": "image/webp",
+      "compression": "none",
+      "sha256": "07608063486cd1d10dc787becb8b2a8fcd7e876d89e7cb5c43160caa088f2ace"
+    }
+  ]
+}

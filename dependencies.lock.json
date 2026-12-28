@@ -1,5 +1,48 @@
 {
   "$schema": "./schemas/dependencies-lock.schema.json",
   "schemaVersion": 1,
-  "dependencies": []
+  "dependencies": [
+    {
+      "id": "media",
+      "package": "mediabunny",
+      "version": "1.66.8",
+      "tarballSha256": "250b5175d647f969745d4eab351d39a3a0bd2039eac1c0444ebe87e4d301b2c2",
+      "integrity": "sha512-/1FZuI/nWLOxvDSNTyTh5dYaVenQvAzfBm3c+jkVCiaPeuR1rSoEKS5plM8l8cJxp2TLD3BhNNtYVp4lHkh4Og=="
+    },
+    {
+      "id": "demodecoder",
+      "package": "tinyh264",
+      "version": "0.0.7",
+      "tarballSha256": "1e4843ab70246aec37d0a3e76614dae35ddbfdaa1acbda3ebfcbdb3c294ee4a5",
+      "integrity": "sha512-etkBRgYkSFBdAi2Cqk4sZgi+xWs/vhzNgvjO3z2i4WILeEmORiNqxuQ4URJatrWQ9LPNV3WPWAtzsh/LA/XL/g=="
+    },
+    {
+      "id": "ort",
+      "package": "onnxruntime-web",
+      "version": "1.22.0",
+      "tarballSha256": "e293551f9d36d003e293d0f2937fee7b3dfdcef76d71d1449b55e2d4157c7aea",
+      "integrity": "sha512-Ud/+EBo6mhuaQWt/OjaOk0iNWjXqJoeeMFr6xQEERZdIZH2OWpGzuujz7lfuOBjUa6TEE/sc4nb7Da5dNL34fg=="
+    },
+    {
+      "id": "avc",
+      "package": "h264-mp4-encoder",
+      "version": "2.0.0",
+      "tarballSha256": "ec91d99dd90c7ccb8389aba59fed1006181aef40ab85b847b988eed9c437356c",
+      "integrity": "sha512-gSZMlcJKG17U0HvqnBbKSyL1KnJdfy5FyxtTkNJRJAOUesZaa1x60Nl9CUSzQjVsY9nElVrBOcgNNnVMAl2b2A=="
+    },
+    {
+      "id": "inflate",
+      "package": "fflate",
+      "version": "0.8.4",
+      "tarballSha256": "fb742a2bbbd6a68afe814a60ae109e18433e2fee4a6a4980f3dec0141306c952",
+      "integrity": "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="
+    },
+    {
+      "id": "fingerprint",
+      "package": "js-sha256",
+      "version": "1.1.0",
+      "tarballSha256": "480ee0c0b1c25b938979cba35ca613dfbef1f94b3c6feb3f543bf4464bd2f8e3",
+      "integrity": "sha512-1RbCPZbbTi4BuTGrbREOz/AvAuLFcKowsALy9LhBrRMmlTMiNSwA1MwcqYbCFfVg6rvbFwJ/qqJlw8aBz3S9oA=="
+    }
+  ]
 }

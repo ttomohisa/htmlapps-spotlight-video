@@ -93,8 +93,8 @@ function Get-NpmPackage([string]$PackageName, [string]$Version) {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $extractRoot
     New-Item -ItemType Directory -Force -Path $extractRoot | Out-Null
     Write-Step "Extracting $PackageName@$Version"
-    & tar.exe -xzf $archivePath -C $extractRoot
-    if ($LASTEXITCODE -ne 0) { throw "tar.exe failed while extracting $archivePath" }
+    & tar -xzf $archivePath -C $extractRoot
+    if ($LASTEXITCODE -ne 0) { throw "tar failed while extracting $archivePath" }
   }
 
   $packageJsonPath = Join-Path $packageDir "package.json"
@@ -130,13 +130,13 @@ function Get-MimeType([string]$Path) {
 
 function Get-AssetBytes([string]$Path, [bool]$StripSourceMapComment) {
   if (-not (Test-Path $Path)) { throw "Dependency asset not found: $Path" }
-  if ($StripSourceMapComment -and [System.IO.Path]::GetExtension($Path) -in @(".js", ".mjs", ".css")) {
+  if ($StripSourceMapComment -and [System.IO.Path]::GetExtension($Path) -in @(".js", ".mjs", ".cjs", ".css")) {
     $text = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
     $text = [regex]::Replace($text, "(?m)^\s*//# sourceMappingURL=.*$", "")
     $text = [regex]::Replace($text, "(?m)^\s*/\*# sourceMappingURL=.*?\*/\s*$", "")
-    return [System.Text.Encoding]::UTF8.GetBytes($text)
+    return ,([System.Text.Encoding]::UTF8.GetBytes($text))
   }
-  return [System.IO.File]::ReadAllBytes($Path)
+  return ,([System.IO.File]::ReadAllBytes($Path))
 }
 
 
@@ -180,8 +180,8 @@ function Get-RelativeAssetPath([string]$PackageRoot, [string]$ConfiguredPath) {
   return $assetFull
 }
 
-if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) {
-  throw "tar.exe was not found. Use a current Windows 10/11 environment, or install bsdtar and expose it as tar.exe."
+if (-not (Get-Command tar -ErrorAction SilentlyContinue)) {
+  throw "tar was not found. Use Windows 10/11 or install tar."
 }
 
 if (-not (Test-Path -LiteralPath $AppIconPath -PathType Leaf)) {
@@ -275,6 +275,18 @@ foreach ($dependency in $dependencies) {
     $configuredMime = ""
     if ($asset.PSObject.Properties.Name -contains "mime") { $configuredMime = [string]$asset.mime }
     $mime = if ([string]::IsNullOrWhiteSpace($configuredMime)) { Get-MimeType $assetPath } else { $configuredMime }
+    # Some npm bundles ship the WASM binary inside a JS data URL. Store
+    # the original binary directly, without executing the package loader.
+    $expectedWasm = ""
+    if ($asset.PSObject.Properties.Name -contains "extractInlineWasmSha256") {
+      $expectedWasm = [string]$asset.extractInlineWasmSha256
+      if ($expectedWasm -cnotmatch '^[a-f0-9]{64}$' -or $mime -ne "application/wasm") {
+        throw "Invalid embedded WASM configuration for $id/$key."
+      }
+      $inline = [regex]::Matches([Text.Encoding]::UTF8.GetString($bytes), 'data:application/(?:octet-stream|wasm);base64,([A-Za-z0-9+/=]+)')
+      if ($inline.Count -ne 1) { throw "Expected one embedded WASM binary for $id/$key." }
+      $bytes = [Convert]::FromBase64String($inline[0].Groups[1].Value)
+    }
     $shaAlgorithm = [Security.Cryptography.SHA256]::Create()
     try {
       $hashBytes = $shaAlgorithm.ComputeHash($bytes)
@@ -282,6 +294,9 @@ foreach ($dependency in $dependencies) {
       $shaAlgorithm.Dispose()
     }
     $sha = ($hashBytes | ForEach-Object { $_.ToString("x2") }) -join ""
+    if ($expectedWasm -and $sha -cne $expectedWasm) {
+      throw "Extracted WASM checksum mismatch for $id/$key."
+    }
 
     $compressionSetting = "none"
     if ($asset.PSObject.Properties.Name -contains "compression") { $compressionSetting = ([string]$asset.compression).ToLowerInvariant() }
@@ -338,6 +353,54 @@ foreach ($dependency in $dependencies) {
   }
 }
 
+# The model files and sample are repository assets, never remote downloads.
+# Verify them before using the same loader and size accounting as npm assets.
+$localManifest = Get-Json (Join-Path $Root "vendor/assets.json")
+$localAssets = [ordered]@{}
+$localInfo = @()
+foreach ($item in @($localManifest.assets)) {
+  $key = Get-SafeId ([string]$item.key)
+  if ($localAssets.Contains($key)) { throw "Duplicate local asset $key" }
+  $path = Get-RelativeAssetPath $Root $item.path
+  $sha = Get-Sha256FileHex $path
+  if ($sha -ne $item.sha256) { throw "Local asset checksum mismatch for $key" }
+  $bytes = [IO.File]::ReadAllBytes($path)
+  $stored = $bytes
+  if ($item.compression -eq "gzip") { $stored = Compress-GzipBytes $bytes }
+  elseif ($item.compression -ne "none") { throw "Unsupported local compression" }
+  $localAssets[$key] = [ordered]@{
+    mime = $item.mime
+    compression = $item.compression
+    originalBytes = $bytes.Length
+    storedBytes = $stored.Length
+    base64 = [Convert]::ToBase64String($stored)
+  }
+  $localInfo += [ordered]@{
+    key = $key
+    path = $item.path
+    mime = $item.mime
+    compression = $item.compression
+    bytes = $bytes.Length
+    storedBytes = $stored.Length
+    sha256 = $sha
+  }
+}
+$assetBundle.dependencies["spotlight"] = [ordered]@{
+  package = "spotlight-assets"
+  version = $appConfig.version
+  assets = $localAssets
+}
+$manifestDependencies += [ordered]@{
+  id = "spotlight"
+  package = "spotlight-assets"
+  version = $appConfig.version
+  license = "Apache-2.0, MIT"
+  homepage = ""
+  tarballSha256 = ""
+  locked = $true
+  assets = $localInfo
+}
+
 # A fork keeps the release-suppressing placeholders until its owner configures it.
 # Never send a user to a placeholder URL or back to the starter from a new app.
 $repositoryUrl = ""
@@ -375,19 +438,57 @@ $manifest = [ordered]@{
 
 Write-Step "Generating standalone HTML"
 $template = [System.IO.File]::ReadAllText($TemplatePath, [System.Text.Encoding]::UTF8)
+# Keep the application sources reviewable without introducing runtime imports.
+$partials = [ordered]@{
+  '/* SPOTLIGHT STARTUP CSS */' = @('startup.css')
+  '<!-- SPOTLIGHT STARTUP -->' = @('startup.html')
+  '/* SPOTLIGHT CSS */' = @('spotlight.css')
+  '/* SPOTLIGHT TRANSLATIONS */' = @('translations.js')
+  '/* SPOTLIGHT LOGIC */' = @('engine.js', 'project.js', 'tracker.js', 'export-worker.js', 'delivery.js', 'app.js')
+  '/* SPOTLIGHT CORE */' = @('geometry.js', 'compatibility.js', 'media.js')
+}
+foreach ($marker in $partials.Keys) {
+  if (!$template.Contains($marker)) { throw "Missing source marker $marker" }
+  $sources = foreach ($file in $partials[$marker]) {
+    [IO.File]::ReadAllText((Join-Path $Root ("src/" + $file)), [Text.Encoding]::UTF8)
+  }
+  $template = $template.Replace($marker, ($sources -join [Environment]::NewLine))
+}
 $template = & (Join-Path $Root 'scripts/expand-app-info.ps1') -Template $template -Timestamp $manifest.generatedAtUtc
+# Keep the small preview poster in the initial index. Send video support
+# and the sample before the optional detection models. Inert Base64 nodes
+# can be consumed individually without parsing a 23 MiB JSON string.
+$inflaterBase64 = [string]$assetBundle.dependencies["inflate"].assets["main"].base64
+$assetStream = New-Object System.Text.StringBuilder
+$assetBundle["order"] = @(
+  "inflate/main", "fingerprint/main", "media/main", "avc/scalar", "avc/simd",
+  "demodecoder/main", "spotlight/demo", "ort/loader", "ort/glue", "ort/wasm",
+  "spotlight/yunet", "spotlight/nanodet", "spotlight/sface"
+)
+foreach ($name in $assetBundle.order) {
+  $id, $key = $name.Split("/")
+  $entry = $assetBundle.dependencies[$id].assets[$key]
+  if (!$entry -or !$entry.Contains("base64")) { throw "Expected a unique asset for $name" }
+  [void]$assetStream.Append('<div data-part="' + $name + '">').Append($entry.base64).Append('</div>')
+  # Each small script forces a parser checkpoint. Firefox may otherwise
+  # withhold several completed parts while waiting for more network data.
+  [void]$assetStream.Append('<script>document.currentScript.dispatchEvent(new Event("spotlight:part",{bubbles:true}));</script>')
+  $entry.Remove("base64")
+}
 $assetBundleJson = ConvertTo-SafeJson $assetBundle 50
 $replacements = [ordered]@{
   "__APP_CONFIG_JSON__" = ConvertTo-SafeJson $appConfig 20
   "__BUILD_MANIFEST_JSON__" = ConvertTo-SafeJson $manifest 40
   "__EMBEDDED_ASSET_BUNDLE_JSON__" = $assetBundleJson
   "__APP_ICON_DATA_URI__" = $appIconDataUri
+  "__SPOTLIGHT_DATA__" = $assetStream.ToString()
 }
 $replacementExpectedCounts = @{
   "__APP_CONFIG_JSON__" = 1
   "__BUILD_MANIFEST_JSON__" = 1
   "__EMBEDDED_ASSET_BUNDLE_JSON__" = 1
   "__APP_ICON_DATA_URI__" = 2
+  "__SPOTLIGHT_DATA__" = 1
 }
 
 foreach ($entry in $replacements.GetEnumerator()) {
@@ -446,7 +547,8 @@ if (-not $SkipSelfExtract -and ($appConfig.build.PSObject.Properties.Name -conta
       -InputPath $OutputPath `
       -OutputPath $selfExtractOutputPath `
       -AppName ([string]$appConfig.name) `
-      -AppNameJa ([string]$appConfig.nameJa)
+      -AppNameJa ([string]$appConfig.nameJa) `
+      -InflaterBase64 $inflaterBase64
   }
 }
 
@@ -469,6 +571,7 @@ foreach ($dependencyEntry in $manifestDependencies) {
     }
   }
 }
+if ($readableBytes -gt 25MB -or $selfExtractBytes -gt 25MB) { throw "HTML exceeds the 25 MiB budget" }
 $sizeReport = [ordered]@{
   schemaVersion = 1
   generatedAtUtc = [DateTime]::UtcNow.ToString("o")

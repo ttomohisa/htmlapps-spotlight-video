@@ -1,0 +1,85 @@
+<section id="startup" aria-labelledby="startupMessage">
+  <div class="startup-heading">
+    <span id="startupMessage" role="status" aria-live="polite" aria-atomic="true">アプリを読み込んでいます</span>
+    <span id="startupPercent" aria-hidden="true"></span>
+  </div>
+  <progress id="startupProgress" max="1" aria-labelledby="startupMessage"></progress>
+  <div class="startup-note">
+    <span id="startupDetail">このままお待ちください。</span>
+    <button id="startupReload" type="button" hidden>再読み込み</button>
+  </div>
+</section>
+<noscript>
+  <style>#startup{display:none}</style>
+  <p>Spotlight Video を使うには、ブラウザでJavaScriptを有効にしてください。</p>
+  <p lang="en">Enable JavaScript in your browser to use Spotlight Video.</p>
+</noscript>
+<script data-startup>
+  // This guard must precede the app, the license texts and the packed payload.
+  // Keep the recovery path usable even when the rest of this file never arrives.
+  (() => {
+    'use strict';
+    const body=document.body, packed=body.dataset.starting==='packed';
+    const get=id=>document.getElementById(id);
+    const panel=get('startup'), label=get('startupMessage'), detail=get('startupDetail');
+    const meter=get('startupProgress'), percent=get('startupPercent'), reload=get('startupReload');
+    let en=false;
+    try { en=localStorage.getItem('spotlight-video:language')==='en'; } catch {}
+    document.documentElement.lang=en?'en':'ja';
+    get('brandName').textContent=document.title;
+    if (packed) get('packedIcon').src=document.querySelector('link[rel="icon"]').href;
+    if (en) {
+      label.textContent='Loading the app';
+      detail.textContent='Please keep this page open.';
+      reload.textContent='Reload';
+    }
+    const initial=[label.textContent,detail.textContent];
+    const expected=packed ? 4*Math.ceil(Number(document.querySelector('meta[name="self-extract-gzip-bytes"]').content)/3) : 0;
+    let seen=0,last=Date.now(),timer,delayed=false;
+    reload.onclick=()=>location.reload();
+    const active=()=>panel.isConnected && body.hasAttribute('data-starting');
+    function sample() {
+      if (!active()) return;
+      let size=0;
+      for (let n=get('self-extract-payload')?.firstChild;n;n=n.nextSibling) size+=n.length;
+      if (size>seen) {
+        last=Date.now();seen=size;
+        meter.value=Math.min(1,size/expected);
+        percent.textContent=Math.floor(100*meter.value)+'%';
+      }
+      const slow=Date.now()-last>=12000;
+      if (slow!==delayed) {
+        delayed=slow;
+        label.textContent=slow ? (en?'Loading is taking longer than usual.':'読み込みに時間がかかっています。') : initial[0];
+        detail.textContent=slow ? (en?'You can wait or reload this page.':'このまま待つか、再読み込みしてください。') : initial[1];
+        reload.hidden=!slow;
+      }
+      timer=setTimeout(sample,packed?250:1000);
+    }
+    function fail() {
+      if (!active()) return;
+      clearTimeout(timer);
+      panel.classList.add('failed');
+      label.textContent=en?'Could not load the app.':'アプリを読み込めませんでした。';
+      detail.textContent=location.protocol==='file:' ?
+        (en?'Save a fresh copy of the HTML and open it again.':'HTMLをもう一度保存して開いてください。') :
+        (en?'Check your connection and reload this page.':'通信状況を確認して、再読み込みしてください。');
+      meter.hidden=true;percent.textContent='';reload.hidden=false;
+    }
+    document.addEventListener('DOMContentLoaded',()=>{
+      if (active() && !panel.hasAttribute('data-unpacking')) fail();
+    },{once:true});
+    if (packed) {
+      document.addEventListener('spotlight:unpack',()=>{
+        clearTimeout(timer);
+        panel.dataset.unpacking='';
+        label.textContent=en?'Opening the app':'アプリを展開しています';
+        detail.textContent=en?'Unpacking on this device.':'この端末内で処理しています。';
+        meter.removeAttribute('value');percent.textContent='';reload.hidden=true;
+        timer=setTimeout(fail,30000);
+      },{once:true});
+      document.addEventListener('spotlight:unpack-failed',fail,{once:true});
+    }
+    sample();
+  })();
+</script>

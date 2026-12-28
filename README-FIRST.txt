@@ -1,24 +1,22 @@
-Single HTML App Template
-========================
+Spotlight Video 1.0.0
 
-1. Read README.md (English) or README.ja.md (Japanese).
-2. Rewrite APP_SPEC.md for the new application.
-3. In app.config.json, set name/nameJa, description/descriptionJa and the actual repository.owner and repository.name. Use a stable X.Y.Z version (1.0.0) and a slug like tap-counter (lowercase ASCII letters and digits, single hyphens between groups).
-   Changing the slug skips the starter layout and behavior tests and the translation-key check. In the same PR, replace them with app-specific checks, remove their starter-only conditions and run them in PR and release CI. See "Starting a new app" in AGENTS.md.
-   Replace assets\favicon.svg. The build reuses it for the browser favicon and app icon.
-4. Inspect components/ and reuse generic patterns where they fit: Undo toast for reversible actions, confirmation dialog for irreversible/high-risk actions, compact popover menus, preset/custom numeric settings, async source guards, the mobile bottom bar for persistent smartphone navigation/actions, and webrtc-qr-pairing.html for fully serverless same-LAN browser pairing. For the WebRTC component, also copy the pinned assets from examples/dependencies.webrtc-qr.json. For long 3-5 group smartphone tools, prefer mobile page tabs over one long stacked page.
-   See components/README.md for file picker/export, progress, action toolbar, media preview, range, segmented, empty, fullscreen and before/after snippets.
-5. Ask the coding LLM to read AGENTS.md first. Replace the demo markup (APP:BEGIN to APP:END), logic (APP:SCRIPT:BEGIN to APP:SCRIPT:END) and Help text (APP:HELP:BEGIN to APP:HELP:END) in src\index.template.html. Keep the shared header, footer and About this app section.
-   Match the data-i18n keys to entries in translations.ja and translations.en outside the markers. Startup and language changes overwrite the HTML text. Check Help in both languages.
-6. If dependencies change, sync dependencies.lock.json with scripts\sync-dependency-lock.ps1 and review THIRD_PARTY_NOTICES.md. Put the actual notices after TEMPLATE:END or replace the entire marked block. Use scripts\update-dependency.ps1 for reviewed upgrades.
-7. If the app exports files, make the output filename user-editable before export.
-8. Run build-standalone.bat on Windows. It runs scripts\check-powershell-syntax.ps1 before the build; fix parser or encoding failures instead of bypassing them.
-9. Review dist\build-size-report.json, then open dist\index.html and dist\index.self-extract.html directly with the network disabled. In both languages, check the desktop footer and open Help > About this app on a phone. The full license should be readable offline.
+ブラウザで主役を追尾し、全景とアップを組み合わせたMP4を作ります。
 
-Do not edit either generated HTML in dist\ manually.
+1. 配布版の spotlight-video.html を保存し、対応ブラウザで開きます。
+2. 「サンプルで試す」を選び、中央のダンサーの青緑の衣装をタップします。
+3. 「要確認」が出たらその区間を再生します。「構図」で倍率と枠を調整します。
+4. 「書き出し」で3秒の試し書き出しを確認し、MP4を作成して保存します。
 
-WebRTC readiness
+編集の再開には「編集を保存」で作るJSONと元動画の両方が必要です。
+処理中は画面を開いたままにしてください。共有前に追尾と顔ぼかしを確認してください。
+手順と動作条件は README.ja.md をご覧ください。
 
-For custom WebRTC DataChannel layouts, set readyChannelLabel to a reliable control channel and wait for onConnected rather than raw PeerConnection connected.
+Open the downloaded spotlight-video.html in a current browser.
+Choose Try the sample and tap the turquoise costume. Play any sections marked
+Review, then use Framing and Export. Save the MP4 before editing further.
+Keep both the original video and the saved project JSON for later.
+See README.md and VERIFY_OFFLINE.md.
 
-Before release, run CI and test target phones. Include non-empty docs/releases/vX.Y.Z.md for the new version. The template's OWNER placeholder disables automatic app releases. See docs/RELEASING.md.
+The source archive contains development files. Run the PowerShell checks in
+README.md to build both variants from source. The first build needs network
+access for pinned npm packages. A built HTML works by itself.

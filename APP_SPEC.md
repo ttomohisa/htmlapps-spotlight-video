@@ -1,158 +1,56 @@
-# APP_SPEC.md
+# Spotlight Video 1.0.0
 
-This file is the product contract for the application created from this template. Replace the starter specification below before asking an LLM to build a new product.
+Create a close-up and an optional synchronized view of the whole performance from one local video. The first-run example should demonstrate why seeing both views matters when performers cross. Follow the [Browser Kitty guide](https://github.com/ttomohisa/browser-kitty-apps/blob/main/standards/BROWSER_KITTY_GUIDE.md).
 
-## 1. Product identity
+## Product scope
 
-- **Working name:** Single HTML App Starter
-- **One-sentence purpose:** Count characters, words and lines, then copy the text or save it as a file.
-- **Primary users:** Developers and LLM coding agents starting a new browser utility.
-- **Release artifacts:** `dist/index.html`, `dist/index.self-extract.html`, and a repository-root copy of the readable build named from `repository.name` with a leading `htmlapps-` removed
+- Show the name and an accessible loading state before presenting any controls. In the readable file, let the user select a video or sample and open Help while the rest of the same document is arriving. Unlock local playback, the sample and detection in dependency order. The self-extracting file shows progress before unpacking. Both variants offer recovery for interrupted loads.
+- During a wait, indicate what is being prepared. Show a percentage only when data can be measured. An early selection should proceed automatically when ready and stay cancelled after cancellation. Offer optional one-time pattern tracking while the full tracker loads. Never bypass face blur.
+- A single light-theme HTML file contains the app, Japanese and English, models, runtime, Help, licenses and original silent example. The editor runs without an account, server, external font, tracking, runtime CDN, watermark, subscription or imposed video duration limit.
+- Desktop shows the original beside the output preview. At 820 CSS px and below, use an original/preview switch and three bottom destinations for subject, framing and export. Keep transport and timeline next to the visible image. Offer a phone file picker fallback, desktop drop zone, visible keyboard focus, reduced motion, undo and accessible dialogs.
+- Input is one MP4, MOV or WebM at a time, subject to the browser's codecs. Prefer H.264 MP4 with AAC. Use the primary video and audio tracks. Try WebCodecs and then native video playback before rejecting the actual file. Support loading embedded assets and checking the original even without DecompressionStream or Web Crypto. Automatic person tracking needs WebAssembly SIMD and a worker. Embedded viewers can block scripts.
+- Preserve the Browser Kitty template's shared palette, header geometry, type and control order in the landing page and editor. Put the EN/JA switch only in the header. Ignore unsupported saved languages. Start Help with basic operations. Use the same green-and-white video and subject SVG for the app, favicon and self-extractor.
+- Include an eight-second, silent 3D dance performance. The full scene, close-up, timeline, tracking and saved MP4 must show the same performance even when the browser's video decoder supplies black pictures. Do not select the bundled sample decoder based on a user file's name or project metadata.
 
-## 2. Problem and outcome
+## Editing contract
 
-The starter must make the repository's constraints visible and testable without pretending to be a finished end-user product. A user can enter text, see basic counts, copy it, save it, and persist it locally.
+1. Choose a local file or open the built-in example. Show displayed dimensions, duration and average frame rate. Index real presentation times, including variable frame rates. Scrub the time axis, step by individual frame, preview at different rates, mute playback and trim with an inclusive final frame.
+2. Tap a clear view of a subject at any time to analyse in both directions. Default analysis uses person detection, motion, a visual patch, clothing appearance and, when enabled and possible, face comparison. Provide a pattern-only option. Show progress, preview the current frame and support cancellation. Manual-only position selection must remain possible.
+3. Mark uncertain intervals on the timeline and in a review list only when present. Jump to a weak frame, check an interval, tap or drag to correct the subject, undo or redo, and retrack up to neighbouring manual anchors. An explicit command reanalyses the full selection. A manual fix must not silently erase other manual positions.
+4. Store independent paths and controls for up to 64 named subjects. Bridge short occlusions without hiding confidence warnings. A jump cut stops interpolation across the marked time. Mark the start and end of an absence manually, or seek a return candidate. During absence, centre the view, show the whole scene, hold position or remove that interval from both video and audio.
+5. Choose a close-up alone or pair it with the overview, stacked for 9:16 and 1:1 and side by side for 16:9. The default full view shows optional corner marks indicating the current crop. Tapping or dragging inside the fitted overview updates the close-up. Ignore any letterbox padding. Preserve tracking across framing and quality changes.
+6. Support 1–5× zoom in 0.05 increments, smooth follow or framing lock, five response speeds and background-motion stabilization in 1% increments. Show the source crop's pixel dimensions and flag enlargement. Optional face masking applies to both panels. No guarantee of identity, tracking or anonymization.
+7. Save the edit as a source-bound `.spotlight.json` file and reopen it with the original video. Reject mismatched, malformed or over-128-MiB edit files before changing state. Persist language and settings when possible. Keep a best-effort draft in the tab. Neither edit JSON nor browser storage may contain video, photos or face descriptors. Document stored names, sampled source identifier and face rectangles.
 
-A successful replacement app should state here:
+## Export contract
 
-- What concrete problem it solves.
-- Who experiences the problem.
-- What result the user gets in one session.
-- Why a local single-HTML implementation is useful.
+- Let the user edit the name and sanitize path separators, unsafe characters, device names, excessive length and extensions. Use a separate test suffix and distinguish batch entries even for duplicate names.
+- Write H.264 MP4 using 720, 1080, 1440 or 2160 pixels on the shorter edge. Select standard or high bitrate. Check encoder support for the actual dimensions and rate. Offer a trial of the first three retained seconds and a separate full export.
+- When H.264 encoding through WebCodecs is unavailable, use the bundled WebAssembly encoder with the same MP4 muxer and timing checks. Indicate compatibility mode on the Export tab. Do not depend on live screen recording.
+- Use original-resolution decoded frames for output. Preserve presentation timing. Copy compatible AAC packets with boundary rounding, or transcode supported audio to AAC. If audio cannot be saved, require explicit silent export. Playback mute and export audio are independent.
+- Only offer verified MP4s. Open a single result for replay and download. For a batch, list separate downloads, distinguish failures and retain completed files if a later export is cancelled. Revoke obsolete URLs after edits and source changes.
+- Processing is local and cancellable. Use a separate rendering worker where available, with a window fallback and best-effort screen wake lock. Suspension or process eviction may interrupt work. A restored edit can restart an export. Incomplete encodes cannot be resumed.
 
-## 3. Core user flow
+## State transitions
 
-1. Open the page locally or through GitHub Pages.
-2. Enter or paste text.
-3. See character, word, and line counts update immediately.
-4. Edit the suggested output filename, then copy or download the text.
-5. Use Clear or Use sample and undo the reversible change from the toast when needed.
-6. Reload to recover the last saved text and language when local storage is available. The filename resets to the app slug.
+Document loading is independent of the editing phase. The first view shows only the brand and loading status. Once the controls are labelled and bound, the app can be empty or editing while data continues to arrive. An interrupted transfer must leave already usable features and edits intact. Offer a manual reload after 12 seconds without progress, with confirmation when a video is open.
 
-## 4. Functional requirements
+| From | Operation | Outcome |
+| --- | --- | --- |
+| Empty | Select a source | Loading, then ready or recoverable error |
+| Ready or result | Request tracking or encoding | Processing, then ready, result or recoverable error |
+| Processing | Cancel | Preserve the last committed edit and any independently completed outputs |
+| Result | Edit the camera or timeline | Ready with stale output cleared |
+| Error | Dismiss or retry | Ready if a source exists, otherwise empty |
+| Any open edit | Confirm close or replacement | Empty, then loading if another source was selected |
 
-- Provide a responsive text area.
-- Calculate Unicode-aware character count.
-- Calculate approximate word and line counts.
-- Copy text with a compatibility fallback.
-- Download UTF-8 plain text with a user-editable output filename and a predictable `.txt` extension.
-- Save the current text and language choice in local storage when available. Do not store the output filename.
-- Use the reusable `AppToast.show()` Undo pattern for reversible Clear / Use sample operations. Reserve `AppConfirm.ask()` for irreversible or high-risk actions.
-- Switch Japanese and English without reloading.
-- Use a light-only interface; do not add a dark-mode or theme switcher.
-- End Help with a collapsed “アプリ情報” / “About this app” section outside the app-specific help markers. Include the version, MIT License, UTC build time and expandable full license text. Show library details and notices only for bundled dependencies.
+Each source change invalidates outstanding jobs, player callbacks, seeks, thumbnails and encoder probes. Playback, stills, review, masks, bracket placement and export must share displayed, rotation-corrected fractional coordinates. Validate against the actual visible canvas rectangle regardless of pixel density.
 
-## 5. Data and privacy
+## Acceptance
 
-- Input text and the language choice stay in the browser. When local storage is unavailable, edits remain in memory only.
-- The app makes no runtime network requests. Only following the desktop GitHub link opens an external site.
-- There is no server-side storage, login, analytics, telemetry, or tracking.
-- Download occurs only after a user action.
-
-## 6. Non-goals
-
-- Collaborative editing.
-- Cloud synchronization.
-- Rich text formatting.
-- Server-side conversion.
-- Account management.
-
-## 7. UX and accessibility
-
-- Mobile-first responsive layout from 320px upward.
-- All controls have visible labels or accessible names.
-- Keyboard focus is visible.
-- Motion respects `prefers-reduced-motion`.
-- Reversible changes provide a visible Undo action in the reusable toast.
-- Irreversible or high-risk destructive actions use the reusable confirmation component, centered on desktop and presented as a safe-area-aware bottom sheet on smartphones.
-- Status messages use an `aria-live` region.
-- If the finished app needs persistent smartphone access to 3-5 sections or workflow actions, reuse `components/mobile-bottom-bar.html` rather than inventing another fixed bottom bar. For long multi-section tools, prefer its mobile page-tab mode (`data-mobile-page-target`) so tapping a bottom tab shows only that group on smartphones while desktop still shows all sections. Keep unavailable actions disabled until their prerequisites exist.
-
-## 8. Performance expectations
-
-- Initial UI should become interactive without network access.
-- Input updates should remain smooth for at least 100,000 characters on a typical desktop browser.
-- Avoid rebuilding large DOM sections on every keystroke.
-
-## 9. Browser target
-
-Target current stable desktop and mobile Chromium, Firefox and Safari. Direct `file://` opening is required. Automated checks use Chromium, Firefox and WebKit; device-specific API availability and real-device behavior still need testing.
-
-## 10. Acceptance criteria
-
-- `build-standalone.ps1` produces the readable HTML, a gzip self-extracting variant, and an exact repository-root copy named from `repository.name` with a leading `htmlapps-` removed (for example `htmlapps-tap-counter` → `tap-counter.html`).
-- Embedded asset bytes are Base64-encoded exactly once; the complete asset-bundle JSON is not wrapped in a second Base64 layer.
-- Assets configured with `gzip` / `auto` can be read through the async embedded-asset API, and the build writes `build-size-report.json`.
-- `scripts/verify-standalone.ps1` passes.
-- The self-extract loader is ASCII-only, inherits the embedded favicon from the readable HTML, and restores the source HTML byte-for-byte.
-- The generated HTML contains no unresolved build placeholder.
-- The generated HTML contains no external script, stylesheet, frame, module import, or CSS asset URL.
-- Runtime CSP includes `connect-src 'none'`.
-- The full core user flow works after opening either generated HTML directly.
-- No user data is sent to GitHub or any other service. The repository link contains no input text or filename.
-- Japanese and English copy fit at 320px, 390px and desktop widths, with the same title size at each width. At 820px and below the local-processing badge and footer are hidden. Privacy details and the full license remain available in Help.
-- The header has the app name, EN / JA switch and Help button, without a version. Use the configured description beneath it, not a second title.
-- The desktop footer shows `v{version} · App license MIT License` on the left and a GitHub link on the right. The original starter links to the template. A derived app uses its own configured repository or omits the link when it is not configured.
-- Copy, download, use sample and clear have SVG icons and localized visible labels; mobile action rows use two equal-width columns with 44px minimum tap targets.
-- Switching languages preserves the current text, including deliberately empty text, and the edited filename.
-- On reload, use the saved language if valid, otherwise the default. Restore saved text even if it is empty. Use the sample only if no saved text is available. Reset the output filename to the app slug.
-- Clear and Use sample offer Undo when they change the text. Repeating either action without changing the text must preserve the previous Undo. Copy and download feedback must not discard an active Undo or change what it restores.
-- Ignore delayed copy results after a newer edit or output action. They must not replace a newer message, interrupt Undo, move focus or change the selection.
-- The output filename can be edited before download; invalid filename characters are sanitized and an empty name falls back to the app slug.
-
-## 11. Open decisions for a new app
-
-Replace these with explicit decisions before implementation:
-
-- Maximum accepted input size.
-- Supported input file types.
-- Export file formats, default filename, editable filename behavior, sanitization, and extension rules.
-- Persistence strategy and reset behavior.
-- Undo/redo scope.
-- Error and recovery behavior, including stale async-result invalidation when inputs can change during processing.
-- Explicit async phases (`empty`, `ready`, `loading-runtime` if needed, `processing`, `result`, `error`) for heavy processing apps.
-- Mobile relationship between previews and their directly related controls.
-- Smartphone navigation model: bottom-tab page switching, section-scrolling bottom bar, workflow-action bar, or no fixed bottom bar.
-- Media coordinate/orientation strategy when drawing overlays.
-- Required third-party libraries.
-- Whether the app intentionally needs peer-to-peer WebRTC. If so, decide whether the fully serverless same-LAN QR pairing component is appropriate, what DataChannels are required, and how paired-device data is described to users.
-- Whether bilingual UI is required.
-
-## In-app help
-
-The upper-right header includes a compact help button. It opens a bilingual “使い方と注意事項” dialog containing:
-
-- the real user workflow,
-- privacy and local-processing behavior,
-- limitations and data-loss risks,
-- any browser or device constraints relevant to the app,
-- app information and license text, available offline.
-
-Acceptance criteria: keep instructions in sync with the app and remove starter-only advice. While Help is open, the page behind it stays still. On short and narrow screens the last line of the expanded license and the close button remain reachable. Close with ×, `Esc` or a click outside the dialog.
-
-## WebRTC readiness requirement
-
-When an app uses peer-to-peer WebRTC DataChannels, define which reliable channel represents application readiness. Custom channel layouts must set `readyChannelLabel`; do not define application-ready from ICE/PeerConnection `connected` alone.
-
-## Storage and export failure behavior
-
-- Report successful local persistence only after a successful write/read. When storage fails, keep the text in memory and offer file export.
-- Invalidate Undo as soon as newer editing occurs; never overwrite newer input. Validate persisted language values. Clipboard fallback exceptions must be handled and focus/selection restored. Revoke download Blob URLs after a grace period and on pagehide.
-
-- Header language/help controls use the compact Pass-the-Phone Vote appearance, transparent touch highlight and 44px touch targets. Keyboard focus remains visible. Character, word and line counts use unboxed inline number/unit pairs and wrap without horizontal overflow.
-
-## Release-candidate verification
-
-Test the actual downloaded content, localization, persistence errors, stale Undo, component lifecycle, and 320/390/740/1360px layouts. Direct pairing and native share require additional real-device verification; simulated callbacks are not proof of physical device behavior.
-
-## Offline application information
-
-- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the app license and the configured GitHub link. At 820 CSS pixels or less hide the informational footer, preserving controls and operational notices.
-- Finish Help with a collapsed **アプリ情報 / About this app** section. Show the same release version, a UTC build timestamp and the original license. Keep the source address readable offline. A repository link opens only at the user's request.
-- Copy only the public app name, version, build time, variant and source revision when available. If clipboard access fails, offer the same text for manual copying. Never read the clipboard or include file paths or user input in this operation.
-- Test both languages with a keyboard, a narrow viewport and a clean offline browser. Verify the last line of the license is reachable, Escape closes Help and keyboard focus returns to the trigger.
-- Keep `src/app-info.json` aligned with `LICENSE`, the repository configuration and the actual distributed components. The builder reads these files locally through `scripts/expand-app-info.ps1`. Review the original attribution, license, notice, applicable source and distribution terms before changing a component or its recorded digest. Bundled text hashes use UTF-8 without BOM, trimmed and with LF line endings.
-
-### Packaging a derived app
-
-Set the actual repository owner and name before release. Clear the template fallback in `src/app-info.json` when creating a new app. Keep `LICENSE` and the rights holder in sync. Add the exact notice and license text under `licenses/` for any shipped library, font, model, artwork or worker. List each with `name`, `file` and `sha256` in `bundled` and enable `includeNotices` to include `THIRD_PARTY_NOTICES.md`. Keep required source and modification information with the distribution. Check any HTML you export for recipients separately.
+- Pause delivery of the readable HTML at 2%, 8%, 26% and 80%. Check visible labels, help, cancellation, early video use and the sample before completion. Test the packed loader and interrupted documents. On phones, keep the next export action clear of the bottom bar. The timeline review shortcut should visit weak frames in sequence and wrap to the first.
+- Show the first picture before reading thumbnails. Let the user pause and switch mobile views while the sample decodes. Keep opening cancellable and preserve the exact frame when the decoder worker fails. Defer the first video encoder check until an edit or output setting needs it.
+- Keep the two distribution files below 25 MiB. The root `spotlight-video.html` is byte-identical to `dist/index.html`. The self-extractor recreates the same document and uses the same canonical SVG. Preserve version, build timestamp, source link, notices and clipboard fallback.
+- Test direct file access, a single-document HTTPS scenario and blocked storage. No post-load HTTP(S) requests are allowed in the core workflow. Enforce `connect-src 'none'`.
+- Check 320, 390, 820, 821 and 1360 CSS pixels and short landscape, keyboard and touch, language changes during editing, empty and corrupt input, cancellation, history, corrected tracking, output contents, edited filenames and project recovery. Run all three browser engines. Report physical-device and precision limits separately.
+- Follow [the validation plan](docs/VALIDATION.md) and [release procedure](docs/RELEASING.md).

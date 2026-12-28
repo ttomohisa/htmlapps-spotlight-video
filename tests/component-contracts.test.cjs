@@ -24,9 +24,35 @@ test('file export normalization prevents unsafe names and duplicate suffix',()=>
  assert.throws(()=>normalize('x','../bad'));
  assert.ok(new TextEncoder().encode(normalize('猫'.repeat(120))).length<=240);
 });
-test('starter Japanese and English translation dictionaries contain the same keys',{skip:require('../app.config.json').slug!=='single-html-app-starter'},()=>{
- const src=read('src/index.template.html');const start=src.indexOf('const translations = '),end=src.indexOf('const storageKeys = ',start);
- const c=vm.createContext({});vm.runInContext(src.slice(start,end)+';globalThis.translations=translations;',c);
- assert.deepEqual(Object.keys(c.translations.ja).sort(),Object.keys(c.translations.en).sort());
- for(const m of src.matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g))assert.ok(Object.hasOwn(c.translations.ja,m[1]),'missing '+m[1]);
+test('Spotlight Video translates static controls, help and dynamic messages in Japanese and English',()=>{
+  const c=vm.createContext({});
+  vm.runInContext(read('src/translations.js')+';globalThis.words=translations;',c);
+  const dict=c.words;
+  assert.deepEqual(Object.keys(dict).sort(),['en','ja']);
+  assert.doesNotMatch(read('src/index.template.html'),/[\uac00-\ud7a3]|data-bk-ko|id="languages"/);
+  for (const language of ['ja','en']) {
+    assert.deepEqual(Object.keys(dict[language]).sort(),Object.keys(dict.en).sort());
+    for (const [key,text] of Object.entries(dict[language])) {
+      assert.ok(text.trim(),language+' '+key);
+      const names=s=>Array.from(s.matchAll(/\{\w+\}/g),m=>m[0]).sort();
+      assert.deepEqual(names(text),names(dict.en[key]),language+' '+key);
+    }
+  }
+  for (const m of read('src/index.template.html').matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g))
+    assert.ok(Object.hasOwn(dict.ja,m[1]),m[1]);
+  for(const file of ['app','delivery','media','compatibility','project','tracker']) {
+    for (const m of read('src/'+file+'.js').matchAll(/\b(?:tr|warn|Error)\('([a-zA-Z]+)'/g))
+      if (m[1]) assert.ok(Object.hasOwn(dict.en,m[1]),file+' '+m[1]);
+  }
 });
+
+test('the app icon uses the Browser Kitty green and white with a full-size rounded background',()=>{
+  const svg=read('assets/favicon.svg');
+  assert.match(svg,/viewBox="0 0 64 64"/);
+  assert.match(svg,/<rect width="64" height="64" rx="16" fill="#16624f"/i);
+  const palette=new Set(Array.from(svg.matchAll(/(?:fill|stroke)="(#[0-9a-f]+)"/gi),m=>m[1].toLowerCase()));
+  assert.deepEqual(palette,new Set(['#16624f','#fff']));
+});
+
+// Keep these app checks in both existing CI test entry points.
+require('./spotlight.test.cjs');

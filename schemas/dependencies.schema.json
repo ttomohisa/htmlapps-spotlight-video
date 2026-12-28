@@ -71,6 +71,11 @@
                 "stripSourceMapComment": {
                   "type": "boolean"
                 },
+                "extractInlineWasmSha256": {
+                  "type": "string",
+                  "description": "Extract the single inline WebAssembly binary from the npm asset and verify its digest.",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
                 "compression": {
                   "enum": [
                     "none",

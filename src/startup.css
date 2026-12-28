@@ -1,0 +1,26 @@
+/* A shared, non-blocking status for first paint and the self-extractor. */
+#startup { --track:#dce6e0;display:grid;gap:8px;min-width:0;max-width:100%;margin-block:18px;
+  color:var(--text);font-size:13px;line-height:1.55;overflow-wrap:anywhere; }
+#startup[hidden],#startup [hidden] { display:none!important; }
+.startup-heading,.startup-note { display:flex;align-items:center;justify-content:space-between;gap:10px; }
+.startup-heading { font-weight:660;color:var(--accent); }
+#startupPercent { flex:none;font-variant-numeric:tabular-nums; }
+#startup.failed .startup-heading { color:var(--danger); }
+#startupProgress { appearance:none;display:block;width:100%;height:6px;overflow:hidden;background:var(--track);border:0;border-radius:6px; }
+#startupProgress::-webkit-progress-bar { background:var(--track); }
+#startupProgress::-webkit-progress-value { background:var(--accent);border-radius:6px; }
+#startupProgress::-moz-progress-bar { background:var(--accent);border-radius:6px; }
+.startup-note { font-size:12px;color:var(--muted); }
+#startupReload { background:none;border:0;padding:0 4px;min-height:44px;flex:none;color:var(--accent);
+  font:inherit;font-weight:650;cursor:pointer;text-decoration:underline;text-underline-offset:3px; }
+#startupReload:focus-visible { outline:2px solid currentColor;outline-offset:2px; }
+#startupProgress:indeterminate,#progress:indeterminate {
+  background:linear-gradient(90deg,var(--accent),var(--accent)) 0 0/32% 100% no-repeat var(--track,#e3eee8);
+  animation:load-slide 1.25s ease-in-out alternate infinite;
+}
+#startupProgress:indeterminate::-webkit-progress-bar,#progress:indeterminate::-webkit-progress-bar { background:transparent; }
+#startupProgress:indeterminate::-moz-progress-bar,#progress:indeterminate::-moz-progress-bar { background:transparent; }
+@keyframes load-slide { to { background-position:100% 0; } }
+@media(prefers-reduced-motion:reduce) {
+  #startupProgress:indeterminate,#progress:indeterminate { animation:none;background-position:50% 0; }
+}

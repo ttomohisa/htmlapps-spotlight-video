@@ -5,11 +5,11 @@ const {pathToFileURL}=require('node:url');
 const config=require('../app.config.json');
 const fs=require('node:fs');
 const license=fs.readFileSync(path.resolve(__dirname,'../LICENSE'),'utf8').trim();
-const starterRepo=config.repository.owner==='OWNER' && config.repository.name==='single-html-app-template';
-const repositoryUrl=starterRepo?'https://github.com/ttomohisa/htmlapps-template':
-  'https://github.com/'+config.repository.owner+'/'+config.repository.name;
+const repositoryUrl='https://github.com/'+config.repository.owner+'/'+config.repository.name;
 
 async function checkShell(page){
+  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#f5f5f2');
+  assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).getPropertyValue('--accent').trim().toLowerCase()),'#16624f');
   assert.equal(await page.locator('header #versionBadge, header .version-badge, #guaranteesTitle').count(),0);
   assert.equal(await page.locator('footer #footerVersion').textContent(),'v'+config.version);
   assert.match(await page.locator('footer').textContent(),/MIT License/);
@@ -23,6 +23,9 @@ async function checkHelp(page,language){
   await page.keyboard.press('Enter');
   await help.waitFor({state:'visible',timeout:5000});
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden');
+  assert.equal(await help.locator('select, [data-bk-action=language]').count(),0);
+  assert.equal(await help.locator('.dialog-body > :first-child').getAttribute('data-i18n'),'helpBasicsTitle');
+  assert.match(await help.locator('[data-i18n=helpPurpose]').innerText(),language==='ja'?/全景と主役のアップ/:/full scene alongside a close-up/);
   assert.ok(await help.locator('[data-i18n="helpPrivacyBody"]').isVisible());
   assert.equal(await page.locator('main [data-i18n="buildInfo"]').count(),0);
   const about=help.locator('.dialog-body > details.help-build-info:last-child');
@@ -55,6 +58,7 @@ async function checkHelp(page,language){
   assert.ok(await body.evaluate(e=>e.scrollWidth<=e.clientWidth));
   assert.ok(await body.evaluate(e=>/^(auto|scroll)$/.test(getComputedStyle(e).overflowY)
     && Math.abs(e.scrollHeight-e.clientHeight-e.scrollTop)<=1),'Help must scroll to the bottom');
+  await licenseText.evaluate(e=>e.scrollIntoView({block:"end",behavior:"instant"}));
   assert.ok(await licenseText.evaluate(e=>{
     const box=e.closest('.dialog-body').getBoundingClientRect();
     const bottom=e.getBoundingClientRect().bottom;
@@ -74,126 +78,210 @@ async function checkHelp(page,language){
   await help.waitFor({state:'hidden',timeout:5000});
 }
 
-// New tools must be able to replace the starter without retaining a text editor.
-async function checkReplacedWorkspace(browser){
-  const page=await browser.newPage({locale:'en-US',viewport:{width:320,height:480}});
-  const errors=[];
-  page.on('pageerror',error=>errors.push(String(error)));
-  try {
-    const source=fs.readFileSync(path.resolve(__dirname,'../dist/index.html'),'utf8');
-    const html=source.replace(/<!-- APP:BEGIN[\s\S]*?<!-- APP:END -->/,'<section>New tool</section>');
-    assert.ok(!html.includes('id="editor"'));
-    await page.setContent(html);
-    assert.deepEqual(errors,[]);
-    await checkShell(page);
-    await page.locator('#languageButton').click();
-    assert.equal(await page.locator('#brandName').textContent(),config.nameJa);
-    await checkHelp(page,'ja');
-    assert.deepEqual(errors,[]);
-  } finally { await page.close(); }
-}
 
+async function inBounds(page,selectors){
+  const issues=await page.evaluate(selector=>{
+    const issues=[];
+    for(const el of document.querySelectorAll(selector)){
+      if(!el.getClientRects().length) continue;
+      const r=el.getBoundingClientRect();
+      if(r.left< -1 || r.right>innerWidth+1 || !r.width || !r.height)
+        issues.push([el.id||el.className,r.left,r.right]);
+    }
+    if(document.documentElement.scrollWidth>innerWidth+1) issues.push(['overflow',innerWidth,document.documentElement.scrollWidth]);
+    return issues;
+  },selectors);
+  assert.deepEqual(issues,[]);
+}
+// Check the rendered shell, including app overrides loaded after the
+// Browser Kitty template. Checking custom properties alone misses a white
+// background or a second font rule applied directly to the header.
+async function checkHeader(page) {
+  const header=await page.evaluate(()=>{
+    const style=sel=>getComputedStyle(document.querySelector(sel));
+    const box=sel=>document.querySelector(sel).getBoundingClientRect();
+    const swatch=document.createElement('span');
+    swatch.style.backgroundColor='color-mix(in srgb, #f5f5f2 92%, transparent)';
+    document.body.append(swatch);
+    const expected=getComputedStyle(swatch).backgroundColor;
+    swatch.remove();
+    const brand=style('.brand-name'),icon=style('.brand-mark');
+    return {
+      small:matchMedia('(max-width:520px)').matches,
+      compact:matchMedia('(max-width:680px), (pointer:coarse)').matches,
+      available:document.documentElement.clientWidth,
+      inner:box('.header-inner').width,
+      palette:[style('body').backgroundColor,brand.color,style('header').backgroundColor],
+      expected,
+      title:[brand.fontSize,brand.fontWeight],
+      mark:[icon.width,icon.height,icon.borderRadius],
+      gap:style('[data-bk-actions]').columnGap,
+      controls:[...document.querySelectorAll('header [data-bk-action]')].map(el=>{
+        const {width,height}=el.getBoundingClientRect();
+        return [el.dataset.bkAction,width,height];
+      })
+    };
+  });
+  assert.deepEqual(header.palette,['rgb(245, 245, 242)','rgb(32, 33, 31)',header.expected]);
+  assert.equal(header.inner,Math.min(1180,header.available));
+  assert.deepEqual(header.title,[header.small?'15px':'17px','700']);
+  assert.deepEqual(header.mark,header.small?['34px','34px','10px']:['38px','38px','11px']);
+  assert.equal(header.gap,header.compact?'8px':'16px');
+  assert.deepEqual(header.controls,[['language',44,44],['help',44,44]]);
+}
+async function checkWidth(page,width,height){
+  await page.setViewportSize({width,height});
+  const phone=width<=820;
+  for(let i=0;i<2;i++){
+    const language=await page.locator('html').getAttribute('lang');
+    assert.equal(await page.locator('#languageButton').textContent(),language==='ja'?'EN':'JA');
+    assert.equal(await page.locator('#brandName').textContent(),'Spotlight Video');
+    await checkHeader(page);
+    assert.equal(await page.locator('.local-badge').isVisible(),!phone);
+    assert.equal(await page.locator('body > footer').isVisible(),!phone);
+    assert.equal(await page.locator('#chooseFiles').isVisible(),phone);
+    assert.equal(await page.locator('[data-i18n=drop]').isVisible(),!phone);
+    const art=await page.evaluate(async()=>{
+      const poster=document.querySelector('#poster');
+      await poster.decode();
+      const whole=poster.getBoundingClientRect();
+      const edit=document.querySelector('#demoOutput').getBoundingClientRect();
+      const crop=document.querySelector('.poster-focus').getBoundingClientRect();
+      return whole.width>0 && whole.right<edit.left && Math.abs(whole.height-edit.height)<1 &&
+        crop.left>whole.left && crop.right<whole.right && crop.width>whole.width*.2;
+    });
+    assert.ok(art,'sample edit must leave the whole original visible');
+    await inBounds(page,'.brand,header button,#demoButton,#landing button');
+    await checkHelp(page,language);
+    await page.locator('#languageButton').click();
+  }
+}
+async function checkClipboard(page){
+  // Exercise the privacy boundary with both allowed and denied writes.
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      async writeText(value) {
+        if(window.lastCopy) throw new DOMException('Denied','NotAllowedError');
+        window.lastCopy=value;
+      }
+    }});
+  });
+  await page.locator('#helpButton').click();
+  await page.locator('[data-bk-about] > summary').click();
+  const copy=page.locator('[data-bk-copy]'),manual=page.locator('[data-bk-select]');
+  await copy.click();
+  const copied=await page.evaluate(()=>window.lastCopy);
+  assert.ok(copied.startsWith('Spotlight Video / v'+config.version+' / '));
+  assert.doesNotMatch(copied,/\.mp4|Stage Dance|userAgent|file:\/\//i);
+  assert.ok(await manual.isHidden());
+  await copy.click();
+  await manual.waitFor();
+  assert.equal(await manual.inputValue(),copied);
+  assert.ok(await manual.evaluate(t=>t.selectionStart===0&&t.selectionEnd===t.value.length));
+  await page.keyboard.press('Escape');
+  await page.locator('#helpDialog').waitFor({state:'hidden'});
+}
+async function checkOverviewSwitch(page){
+  // Give ResizeObserver time to see the hidden panel, then measure in the
+  // very same task as the switch back. A second resize must not be needed.
+  await page.locator('[data-mobile-page-target=framing]').click();
+  await page.locator('.view-switch button[data-view=source]').click();
+  const geometry=await page.evaluate(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const select=value=>document.querySelector('.view-switch button[data-view='+value+']').click();
+    const measure=()=>{
+      select('result');
+      const image=document.querySelector('#resultCanvas').getBoundingClientRect();
+      const pick=document.querySelector('#pickOverview').getBoundingClientRect();
+      return {width:pick.width,height:pick.height,x:pick.left-image.left,y:pick.top-image.top,
+        imageWidth:image.width,imageHeight:image.height};
+    };
+    const portrait=measure();
+    select('source');
+    document.querySelector('[data-segments=ratio] [data-value="16:9"]').click();
+    return [portrait,measure()];
+  });
+  for (const rect of geometry) {
+    assert.ok(rect.width>0 && rect.height>0,'the overview must be tappable immediately after switching views');
+    assert.ok(Math.abs(rect.width/rect.height-16/9)<.025);
+    assert.ok(Math.abs(rect.x)<1 && rect.y>=-1 && rect.y+rect.height<=rect.imageHeight+1);
+  }
+  const [portrait,landscape]=geometry;
+  assert.ok(Math.abs(portrait.width-portrait.imageWidth)<1 && Math.abs(portrait.y)<1);
+  assert.ok(Math.abs(landscape.width-.63*landscape.imageWidth)<1);
+  assert.ok(Math.abs(2*landscape.y+landscape.height-landscape.imageHeight)<1);
+}
+async function table(page){
+  await page.locator('#demoButton').click();
+  await page.waitForFunction(()=>['ready','error'].includes(document.body.dataset.phase));
+  assert.ok(await page.locator('#warning').isHidden(),await page.locator('#warningText').textContent());
+  const name=await page.locator('#fileName').textContent();
+  for(const [width,height] of [[1360,900],[821,710],[820,740],[740,360],[414,786],[390,844],[320,540]]){
+    await page.setViewportSize({width,height});
+    await checkHeader(page);
+    for(let i=0;i<2;i++){
+      for(const tab of ['subjects','framing','exporting']){
+        await page.locator('[data-mobile-page-target='+tab+']').click();
+        assert.ok(await page.locator('#'+tab).isVisible());
+        assert.equal(await page.locator('[data-mobile-page]:visible').count(),1);
+        await inBounds(page,'.filebar button,.monitor button,#tabs button,.panel button,.panel input,.panel select,.viewer canvas');
+        const phone=width<=820;
+        assert.equal(await page.locator('#demoCue').isVisible(),phone && tab==='subjects');
+        assert.equal(await page.locator('#sourceCanvas').isVisible(),!phone||tab==='subjects');
+        assert.equal(await page.locator('#resultCanvas').isVisible(),!phone||tab!=='subjects');
+        const a=await page.locator('#viewer').boundingBox(),b=await page.locator('.transport').boundingBox();
+        assert.ok(Math.abs(a.y+a.height-b.y)<2);
+        if(phone){
+          const c=await page.locator(tab==='subjects'?'#sourceCanvas':'#resultCanvas').boundingBox();
+          assert.ok(Math.abs(c.x+c.width/2-width/2)<2,'preview centred at '+width);
+          const nav=await page.locator('#tabs').boundingBox();
+          assert.ok(Math.abs(nav.y+nav.height-height)<=1);
+          if (tab==='exporting') {
+            const action=await page.locator('#resolveIssue').boundingBox();
+            const header=await page.locator('header').boundingBox();
+            assert.ok(action && action.height>=44 && action.y>=header.y+header.height-1 &&
+              action.y+action.height<=nav.y+1,'the next export action must fit between header and navigation at '+width);
+          }
+        }
+      }
+      await page.locator('#outputFilename').fill('');
+      await page.locator('#languageButton').click();
+      assert.equal(await page.locator('#outputFilename').inputValue(),'');
+      assert.equal(await page.locator('#fileName').textContent(),name);
+    }
+  }
+  await checkOverviewSwitch(page);
+}
 (async()=>{
-  if(config.slug!=='single-html-app-starter'){console.log('Starter-only UI checks skipped; replace with app-specific checks.');return;}
   const engine=process.env.BK_BROWSER||'chromium';
   const browser=await require('playwright')[engine].launch();
   try {
-    await checkReplacedWorkspace(browser);
-    for(const [width,height] of [[320,568],[390,844],[740,360],[1360,900]]){
-      const context=await browser.newContext({viewport:{width,height},locale:'ja-JP',hasTouch:width<820});
-      try{
-        const page=await context.newPage();
-        const errors=[],requests=[];
-        page.on('pageerror',e=>errors.push(String(e)));
-        page.on('request',r=>{if(/^https?:/i.test(r.url()))requests.push(r.url());});
-        await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href);
-        await page.locator('#editor').waitFor();
-        await checkShell(page);
-        const font=await page.locator('.brand-name').evaluate(e=>getComputedStyle(e).fontSize);
-        await page.locator('#editor').fill('');
-        for(let i=0;i<2;i++){
-          await page.locator('#languageButton').click();
-          assert.equal(await page.locator('#editor').inputValue(),'');
-          const language=await page.locator('html').getAttribute('lang');
-          assert.equal(await page.locator('#languageButton').textContent(),language==='ja'?'EN':'JA');
-          for(const id of ['languageButton','helpButton']){
-            const control=page.locator('#'+id);
-            const css=await control.evaluate(el=>{const s=getComputedStyle(el);return {border:s.borderTopWidth,bg:s.backgroundColor,tap:s.getPropertyValue('-webkit-tap-highlight-color'),touch:s.touchAction};});
-            assert.equal(css.border,'0px');
-            assert.equal(css.bg,'rgba(0, 0, 0, 0)');
-            if(css.tap)assert.equal(css.tap,'rgba(0, 0, 0, 0)');
-            assert.equal(css.touch,'manipulation');
-            const bounds=await control.boundingBox();
-            assert.equal(bounds.width,44);
-            assert.equal(bounds.height,44);
-            const labels=language==='ja'?['英語に切り替え','使い方と注意事項']:['Switch to Japanese','How to use & notes'];
-            const label=labels[id==='languageButton'?0:1];
-            assert.equal(await control.getAttribute('aria-label'),label);
-            assert.equal(await control.getAttribute('title'),label);
-          }
-          for(const item of await page.locator('.stat').all()){
-            const css=await item.evaluate(el=>{const s=getComputedStyle(el);return {background:s.backgroundColor,border:s.borderTopWidth,radius:s.borderRadius,display:s.display};});
-            assert.equal(css.background,'rgba(0, 0, 0, 0)');
-            assert.equal(css.border,'0px');
-            assert.equal(css.radius,'0px');
-            assert.ok(['inline-flex','flex'].includes(css.display)); // A flex item may be blockified.
-          }
-          const left=await page.locator('#languageButton').boundingBox();
-          const right=await page.locator('#helpButton').boundingBox();
-          const gap=await page.evaluate(()=>matchMedia('(max-width: 680px), (pointer: coarse)').matches?8:16);
-          assert.equal(right.x-left.x-left.width,gap);
-          assert.equal(right.y,left.y);
-          assert.equal((await page.locator('#helpButton svg').boundingBox()).width,20);
-          await page.locator('#languageButton').focus();
-          await page.keyboard.press('Tab');
-          assert.ok(await page.locator('#helpButton').evaluate(el=>el===document.activeElement));
-          assert.ok(await page.locator('#helpButton').evaluate(el=>el.matches(':focus-visible')&&getComputedStyle(el).outlineStyle!=='none'));
-          assert.equal(await page.locator('.page-intro h1,.page-intro h2').count(),0);
-          assert.equal(await page.locator('h1.brand-name').count(),1);
-          assert.equal(await page.locator('#brandName').textContent(),language==='ja'?config.nameJa:config.name);
-          assert.ok(await page.locator('#brandName').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));
-          assert.equal(await page.locator('.page-intro p').textContent(),language==='ja'?config.descriptionJa:config.description);
-          for(const id of ['copyButton','downloadButton','sampleButton','clearButton']){
-            const button=page.locator('#'+id);
-            assert.equal(await button.locator('svg[aria-hidden="true"]').count(),1);
-            assert.ok((await button.locator('span[data-i18n]').textContent()).trim());
-            const bounds=await button.boundingBox();
-            assert.ok(bounds.height>=44,[engine,width,language,id,'height:',bounds.height].join(' '));
-          }
-          if(width<=520){
-            const copy=await page.locator('#copyButton').boundingBox(),download=await page.locator('#downloadButton').boundingBox(),sample=await page.locator('#sampleButton').boundingBox(),clear=await page.locator('#clearButton').boundingBox();
-            assert.ok(Math.abs(copy.y-download.y)<1);
-            assert.ok(Math.abs(sample.y-clear.y)<1);
-            assert.ok(sample.y>copy.y);
-            assert.ok(Math.abs(copy.width-download.width)<1);
-            for(const label of await page.locator('.toolbar-actions button > span').all()){
-              assert.ok(await label.evaluate(e=>e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)+1),'keep short mobile actions on one line');
-            }
-            if(language==='ja' && config.nameJa==='単一HTMLアプリ スターター'){
-              const fits=await page.locator('#brandName').evaluate(e=>{
-                const range=document.createRange();
-                range.setStart(e.firstChild,0);
-                range.setEnd(e.firstChild,e.textContent.indexOf(' '));
-                return range.getBoundingClientRect().height < parseFloat(getComputedStyle(e).lineHeight)*1.7;
-              });
-              assert.ok(fits,'wrap the starter title at the space, not inside アプリ');
-            }
-          }
-          assert.equal(await page.locator('.brand-name').evaluate(e=>getComputedStyle(e).fontSize),font);
-          assert.equal(await page.locator('.local-badge').isVisible(),width>820);
-          assert.equal(await page.locator('body > footer').isVisible(),width>820);
-          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-          await checkHelp(page,language);
-        }
-        await page.reload();assert.equal(await page.locator('#editor').inputValue(),'');
-        assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
-        await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/index.self-extract.html')).href);
-        await page.locator('#editor').waitFor({timeout:20000});
-        await checkShell(page);
-        assert.ok(await page.locator('#editor').isVisible());
-        await checkHelp(page,await page.locator('html').getAttribute('lang'));
-        assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
-      }finally{await context.close();}
+    const context=await browser.newContext({viewport:{width:1360,height:900},locale:'ja-JP'});
+    const page=await context.newPage();
+    const errors=[],requests=[];
+    page.on('pageerror',e=>errors.push(String(e)));
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260));});
+    page.on('request',r=>{if(/^https?:/i.test(r.url()))requests.push(r.url());});
+    await context.route(/^https?:/,route=>route.abort());
+    page.setDefaultTimeout(20000);
+    for(const [variant,sizes] of [
+      ['index.html',[[320,540],[390,844],[414,786],[520,740],[521,740],[740,360],[820,760],[821,710],[1360,900]]],
+      ['index.self-extract.html',[[390,640],[1360,900]]]
+    ]){
+      await page.goto(pathToFileURL(path.resolve(__dirname,'../dist',variant)).href,{timeout:60000});
+      await page.locator('#chooseVideo').waitFor({timeout:40000});
+      await checkShell(page);
+      assert.equal(await page.locator('#appBrandIcon').getAttribute('src'),await page.locator('link[rel=icon]').getAttribute('href'));
+      const canonical=fs.readFileSync(path.resolve(__dirname,'../assets/favicon.svg')).toString('base64');
+      assert.equal(await page.locator('#appBrandIcon').getAttribute('src'),'data:image/svg+xml;base64,'+canonical);
+      for(const [width,height] of sizes) await checkWidth(page,width,height);
+      if(variant==='index.html') {
+        await checkClipboard(page);
+        await table(page);
+      }
+      console.log('Verified Spotlight Video layout and Help in '+engine+' / '+variant);
     }
-  }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+    assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+    await context.close();
+  } finally {await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

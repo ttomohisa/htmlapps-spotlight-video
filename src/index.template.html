@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#f5f5f2">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>HTML App</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Spotlight Video</title>
   <link rel="icon" href="__APP_ICON_DATA_URI__">
   <style>
     :root {
@@ -179,27 +179,6 @@
       background: var(--surface);
       box-shadow: var(--shadow-sm);
     }
-    .workspace-head { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 12px; }
-    .workspace h2 { margin: 0; font-size: 17px; }
-    .stats { display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 6px 16px; min-width: 0; padding: 3px 0; }
-    .stat { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
-    .stat-value { font-size: 16px; font-weight: 650; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-    .stat-label { color: var(--muted); font-size: 12px; white-space: nowrap; }
-    textarea {
-      display: block;
-      width: 100%;
-      min-height: 260px;
-      resize: vertical;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 16px;
-      background: #fbfbf9;
-      color: var(--text);
-      line-height: 1.7;
-    }
-    textarea:hover { border-color: var(--line-strong); }
-    .toolbar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 14px; }
-    .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 14px; font-size: 13px; font-weight: 650; line-height: 1.4; }
     .button svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
     .button span { min-width: 0; overflow-wrap: anywhere; }
@@ -209,16 +188,9 @@
     .button.quiet { color: var(--muted); border-color: transparent; background: transparent; }
     .button.quiet:hover { color: var(--text); background: var(--surface-hover); }
     .button.quiet.danger { color: var(--danger); }
-    .toolbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
-    .utility-actions { padding-left: 12px; border-left: 1px solid var(--line); }
     .button.primary { border-color: var(--accent); color: white; background: var(--accent); }
     .button.primary:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
     .button.danger { color: var(--danger); }
-    .save-status { align-self: center; color: var(--muted); font-size: 12px; }
-    .save-status.is-warning { color: var(--danger); }
-    .export-row { display: flex; align-items: end; gap: 10px; margin-top: 12px; }
-    .export-field { display: grid; gap: 5px; min-width: min(100%, 320px); }
-    .export-label { color: var(--muted); font-size: 11px; font-weight: 700; }
     .filename-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
     .filename-control:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent); }
     .filename-input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 0; outline: 0; background: transparent; color: var(--text); }
@@ -394,8 +366,6 @@
     @media (max-width: 820px) {
       .page-intro { align-items: stretch; flex-direction: column; gap: 0; }
       .local-badge, body > footer { display: none; }
-      .workspace-head { align-items: stretch; flex-direction: column; gap: 6px; }
-      .stats { justify-content: flex-start; }
     }
     @media (max-height: 460px) {
       .app-header { position: static; }
@@ -418,17 +388,6 @@
       .main { padding-top: 18px; }
       .page-intro { padding-bottom: 14px; }
       .workspace { padding: 14px; border-radius: 14px; }
-      .stats { width: 100%; gap: 6px 14px; justify-content: flex-start; padding: 0; }
-      .toolbar, .button-row { width: 100%; }
-      .button-row .button { flex: 1 1 auto; }
-      .toolbar-actions { width: 100%; gap: 6px; }
-      .toolbar-actions .button-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-      .toolbar-actions .button { width: 100%; min-width: 0; padding-inline: 8px; gap: 6px; }
-      .utility-actions { border-left: 0; padding-left: 0; }
-      .save-status { margin-left: auto; }
-      .export-row, .export-field { width: 100%; }
-      .export-row { flex-direction: column; align-items: stretch; }
-      .export-field { min-width: 0; }
       .app-toast { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: none; }
       textarea { min-height: clamp(156px, 28dvh, 235px); padding: 12px; }
       #helpDialog {
@@ -509,7 +468,7 @@
 
     /* Browser Kitty • application information, offline in this file */
     [data-bk-footer],[data-bk-about]{--bk-rule:var(--line,#d8e0dc);--bk-accent:var(--accent,#096652);--bk-sub:var(--muted,#52635f)}
-    html[lang^="en"] [data-bk-ja],html:not([lang^="en"]) [data-bk-en]{display:none!important}
+    html:not([lang^="ja"]) [data-bk-ja],html:not([lang^="en"]) [data-bk-en]{display:none!important}
     [data-bk-footer]{display:block;margin:24px auto 0;padding-top:0;color:var(--bk-sub);background:transparent;border:0;font-size:12px;font-weight:400;line-height:1.55;text-align:left}
     [data-bk-footer] .footer-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:auto;padding:8px 0 16px;border-top:1px solid var(--bk-rule)}
     [data-bk-footer] .footer-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
@@ -542,9 +501,11 @@
     [data-bk-panel="help"] .dialog-body,[data-bk-panel="help"] .help-body{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
     [data-bk-panel="help"] [data-bk-about] pre{tab-size:2}
     @media(max-width:820px){.local-badge,.local-processing-badge,.app-overview .privacy-chip,#localBadge,[data-i18n=localBadge]{display:none!important}}
+    /* SPOTLIGHT STARTUP CSS */
+    /* SPOTLIGHT CSS */
   </style>
 </head>
-<body>
+<body data-starting>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
@@ -563,6 +524,7 @@
   </header>
 
   <main class="main">
+    <!-- SPOTLIGHT STARTUP -->
     <div class="page-intro">
       <p id="description"></p>
       <div class="local-badge">
@@ -571,42 +533,275 @@
       </div>
     </div>
 
-    <!-- APP:BEGIN Replace this demo workspace with the real application. -->
-    <section class="shell workspace" data-starter-workspace aria-labelledby="workspaceTitle">
-      <div class="workspace-head">
-        <h2 id="workspaceTitle" data-i18n="workspaceTitle">テキスト</h2>
-        <div class="stats" aria-live="polite">
-          <div class="stat"><span class="stat-value" id="characterCount">0</span><span class="stat-label" data-i18n="characters">Characters</span></div>
-          <div class="stat"><span class="stat-value" id="wordCount">0</span><span class="stat-label" data-i18n="words">Words</span></div>
-          <div class="stat"><span class="stat-value" id="lineCount">0</span><span class="stat-label" data-i18n="lines">Lines</span></div>
+    <!-- APP:BEGIN -->
+    <svg class="sprite" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 3v18M17 3v18M3 8h4m10 0h4M3 16h4m10 0h4M7 12h10"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2M3 19l2-8h17l-2 8a2 2 0 0 1-2 1H5q-2 0-2-1Z"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+      <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-remove" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 10h10a6 6 0 0 1 0 12h-3M9 5l-5 5 5 5" transform="translate(0 -2)"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 8H10a6 6 0 0 0 0 12h3m2-17 5 5-5 5"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Z M16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+      <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Z M16 10l5 5m0-5-5 5"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M6.5 4.8Q6.5 3 8 4l13 7q1.5 1 0 2L8 20q-1.5 1-1.5-.8Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></symbol>
+      <symbol id="i-focus" viewBox="0 0 24 24"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3"/><circle cx="12" cy="12" r="4"/></symbol>
+      <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M3 11h11"/></symbol>
+      <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.3 8 12 11M8.3 16l12-11"/></symbol>
+      <symbol id="i-missing" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2m1-10h6"/></symbol>
+      <symbol id="i-marker" viewBox="0 0 24 24"><path d="m12 3 9 9-9 9-9-9Z"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+      <symbol id="i-forward" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 4h12l5 5v11H4ZM8 4v6h8V4M8 20v-6h9v6"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="m16 4 4 4-12 12-5 1 1-5Z M14 6l4 4"/></symbol>
+    </svg>
+    <input id="videoInput" type="file" accept="video/*" hidden>
+    <input id="filesInput" type="file" hidden>
+    <input id="projectInput" type="file" accept=".json,application/json" hidden>
+    <div id="warning" role="alert" hidden>
+      <span id="warningText"></span>
+      <button class="tool" id="clearWarning" data-i18n-aria-label="close"><svg><use href="#i-remove"/></svg></button>
+    </div>
+    <section id="landing" class="workspace" data-i18n-aria-label="choose">
+      <div id="dropzone" class="dropzone">
+        <div class="dropicon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5v24m-9-9 9 9 9-9M7 29v7q0 5 5 5h24q5 0 5-5v-7"/></svg></div>
+        <strong class="desktop-only" data-i18n="drop"></strong>
+        <div class="picker-actions">
+          <button class="button primary" id="chooseVideo"><svg><use href="#i-film"/></svg><span data-i18n="choose"></span></button>
+          <button class="button mobile-only" id="chooseFiles"><svg><use href="#i-folder"/></svg><span data-i18n="files"></span></button>
         </div>
+        <p class="small" data-i18n="formats"></p>
       </div>
-      <label class="sr-only" for="editor" data-i18n="editorLabel">Text editor</label>
-      <textarea id="editor" spellcheck="true"></textarea>
-      <div class="export-row">
-        <label class="export-field" for="outputFilename">
-          <span class="export-label" data-i18n="outputFilename">出力ファイル名</span>
-          <span class="filename-control">
-            <input class="filename-input" id="outputFilename" type="text" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="outputFilenameHint">
-            <span class="filename-extension" aria-hidden="true">.txt</span>
+      <button id="demoButton" class="demo">
+        <span class="demo-art">
+          <span class="demo-source">
+            <img id="poster" width="960" height="540" alt="">
+            <span class="poster-focus"></span>
           </span>
-          <span class="sr-only" id="outputFilenameHint" data-i18n="outputFilenameHint">拡張子は自動で .txt が付きます</span>
-        </label>
-      </div>
-      <div class="toolbar">
-        <div class="toolbar-actions">
-          <div class="button-row output-actions">
-            <button class="button primary" id="copyButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span data-i18n="copy">コピー</span></button>
-            <button class="button secondary" id="downloadButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span data-i18n="download">テキスト保存</span></button>
-          </div>
-          <div class="button-row utility-actions">
-            <button class="button quiet" id="sampleButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 6.4M3 4v7h7"/></svg><span data-i18n="sample">例文に戻す</span></button>
-            <button class="button quiet danger" id="clearButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg><span data-i18n="clear">消去</span></button>
-          </div>
+          <canvas id="demoOutput" width="360" height="640" aria-hidden="true"></canvas>
+        </span>
+        <span class="demo-copy">
+          <span><strong data-i18n="demo"></strong><small data-i18n="demoSub"></small></span>
+          <svg><use href="#i-forward"/></svg>
+        </span>
+      </button>
+    </section>
+    <p class="open-hint" id="openHint"><svg><use href="#i-folder"/></svg><span data-i18n="resumeHint"></span></p>
+    <section id="editor" data-view="source" data-tab="subjects" hidden data-i18n-aria-label="editing">
+      <div class="filebar">
+        <div class="file-meta">
+          <svg><use href="#i-film"/></svg>
+          <div><strong id="fileName" dir="auto"></strong><small id="fileInfo"></small></div>
         </div>
-        <span class="save-status" id="saveStatus" role="status" aria-live="polite">未保存</span>
+        <div class="file-actions">
+          <button class="tool" id="undo" data-i18n-title="undo" data-i18n-aria-label="undo"><svg><use href="#i-undo"/></svg></button>
+          <button class="tool" id="redo" data-i18n-title="redo" data-i18n-aria-label="redo"><svg><use href="#i-redo"/></svg></button>
+          <span class="divider"></span>
+          <button class="tool" id="openProject" data-i18n-title="openProject" data-i18n-aria-label="openProject"><svg><use href="#i-folder"/></svg><span data-i18n="openProject"></span></button>
+          <button class="tool" id="saveProject" data-i18n-title="saveProject" data-i18n-aria-label="saveProject"><svg><use href="#i-save"/></svg><span data-i18n="saveProject"></span></button>
+          <button class="tool" id="closeVideo" data-i18n-title="closeVideo" data-i18n-aria-label="closeVideo"><svg><use href="#i-remove"/></svg></button>
+        </div>
+      </div>
+      <div class="stage-grid">
+        <div class="monitor">
+          <div class="viewer" id="viewer">
+            <div class="view-switch mobile-only">
+              <button data-view="source" data-i18n="original" aria-pressed="true"></button>
+              <button data-view="result" data-i18n="preview" aria-pressed="false"></button>
+            </div>
+            <div class="views" id="views">
+              <div class="view source-view" id="sourceView">
+                <div class="view-label desktop-only"><span data-i18n="original"></span><span id="subjectLabel"></span></div>
+                <div class="screen" id="sourceScreen">
+                  <canvas id="sourceCanvas" tabindex="0" role="button" data-i18n-aria-label="tapCanvas" aria-describedby="tapHint"></canvas>
+                </div>
+              </div>
+              <div class="view result-view" id="resultView">
+                <div class="view-label desktop-only"><span data-i18n="preview"></span><span id="ratioLabel"></span></div>
+                <div class="screen" id="resultScreen">
+                  <canvas id="resultCanvas" role="img" data-i18n-aria-label="preview"></canvas>
+                  <button type="button" id="pickOverview" hidden data-i18n-aria-label="pickOverview" data-i18n-title="pickOverview"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="transport">
+            <button class="tool" id="previous" data-i18n-title="previous" data-i18n-aria-label="previous"><svg><use href="#i-prev"/></svg></button>
+            <button class="tool" id="play"><svg><use href="#i-play"/></svg></button>
+            <button class="tool" id="next" data-i18n-title="next" data-i18n-aria-label="next"><svg><use href="#i-next"/></svg></button>
+            <span class="times"><strong id="atTime"></strong><span> / </span><span id="totalTime"></span></span>
+            <select id="rate" data-i18n-aria-label="rate"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+            <button class="tool" id="mute"><svg><use href="#i-muted"/></svg></button>
+            <button class="tool" id="largeView" data-i18n-title="expand" data-i18n-aria-label="expand"><svg><use href="#i-expand"/></svg></button>
+          </div>
+          <div class="timeline">
+            <div id="rail">
+              <canvas id="strip" width="1440" height="90" aria-hidden="true"></canvas>
+              <canvas id="marks" width="1440" height="114" aria-hidden="true"></canvas>
+              <span id="cursor"></span>
+              <input id="seek" type="range" min="0" max="1" step="1" value="0" data-i18n-aria-label="seek">
+            </div>
+            <div class="range-line">
+              <span id="rangeLabel"></span>
+              <span id="demoCue" hidden aria-hidden="true"></span>
+              <button type="button" id="reviewLegend" class="tool" hidden>
+                <i aria-hidden="true"></i><span></span><svg aria-hidden="true"><use href="#i-forward"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="edit-tools">
+            <button class="tool" id="keyframe"><svg><use href="#i-marker"/></svg><span data-i18n="anchor"></span></button>
+            <button class="tool" id="jump"><svg><use href="#i-cut"/></svg><span data-i18n="jump"></span></button>
+            <button class="tool" id="missing"><svg><use href="#i-missing"/></svg><span data-i18n="missing"></span></button>
+          </div>
+          <details class="trim-details">
+            <summary><span data-i18n="rangeTitle"></span><small id="trimInfo"></small></summary>
+            <div class="row">
+              <button class="button" id="trimStart" data-i18n="trimStart"></button>
+              <button class="button" id="trimEnd" data-i18n="trimEnd"></button>
+              <button class="button quiet" id="trimReset" data-i18n="reset"></button>
+            </div>
+          </details>
+        </div>
+        <aside class="inspector" data-i18n-aria-label="settings">
+          <nav id="tabs" data-i18n-aria-label="settings">
+            <button data-mobile-page-target="subjects" aria-pressed="true" aria-controls="subjects"><svg><use href="#i-focus"/></svg><span data-i18n="subjects"></span></button>
+            <button data-mobile-page-target="framing" aria-pressed="false" aria-controls="framing"><svg><use href="#i-frame"/></svg><span data-i18n="framing"></span></button>
+            <button data-mobile-page-target="exporting" aria-pressed="false" aria-controls="exporting"><svg><use href="#i-download"/></svg><span data-i18n="exporting"></span></button>
+          </nav>
+          <section id="subjects" class="panel" data-mobile-page="subjects">
+            <div class="heading"><h2 data-i18n="subjectList"></h2><button class="tool subtle" id="addSubject"><svg><use href="#i-add"/></svg><span data-i18n="add"></span></button></div>
+            <div id="subjectList"></div>
+            <div id="nameRow" hidden>
+              <input type="text" class="field" id="subjectName" maxlength="32" autocomplete="off" data-i18n-aria-label="subjectName">
+              <button class="tool" id="doneRename" data-i18n-aria-label="finish"><svg><use href="#i-check"/></svg></button>
+            </div>
+            <p class="small" id="tapHint"></p>
+            <button class="button primary full" id="track"><svg><use href="#i-focus"/></svg><span data-i18n="track"></span></button>
+            <div id="missingOptions" hidden>
+              <p class="small" id="absentHint"></p>
+              <label class="inline-field"><span data-i18n="absentMode"></span>
+                <select id="absence" data-setting="absence"><option value="center" data-i18n="center"></option><option value="wide" data-i18n="wide"></option><option value="hold" data-i18n="hold"></option><option value="cut" data-i18n="removeTime"></option></select>
+              </label>
+              <div class="row">
+                <button class="button" id="findAgain" data-i18n="findAgain"></button>
+                <button class="button" id="removeGap" data-i18n="undoGap"></button>
+              </div>
+            </div>
+            <div class="review" id="review" hidden>
+              <div class="heading"><h2 data-i18n="needsReview"></h2><span id="reviewCount"></span></div>
+              <div id="reviewList"></div>
+            </div>
+            <details id="trackSettings" class="more">
+              <summary data-i18n="trackingOptions"></summary>
+              <div class="group">
+                <label class="inline-field"><span data-i18n="method"></span><select id="tracking" data-setting="tracking"><option value="auto" data-i18n="auto"></option><option value="patch" data-i18n="patch"></option></select></label>
+                <label class="check"><input type="checkbox" id="matchFaces" data-setting="matchFaces"><span data-i18n="matchFaces"></span></label>
+                <p class="small" data-i18n="localFaces"></p>
+                <button class="button full" id="trackAll" data-i18n="trackAll"></button>
+              </div>
+            </details>
+            <details class="more" id="editHistory">
+              <summary data-i18n="adjustments"></summary>
+              <div class="group" id="editList"></div>
+            </details>
+          </section>
+          <section id="framing" data-mobile-page="framing" class="panel" hidden>
+            <h2 data-i18n="layout"></h2>
+            <div class="segments layouts" data-segments="layout">
+              <button data-value="duo"><svg viewBox="0 0 32 32"><rect x="7" y="2" width="18" height="28" rx="3"/><path d="M7 12h18"/><circle cx="16" cy="20" r="3"/></svg><span data-i18n="duo"></span></button>
+              <button data-value="solo"><svg viewBox="0 0 32 32"><rect x="7" y="2" width="18" height="28" rx="3"/><circle cx="16" cy="16" r="5"/></svg><span data-i18n="solo"></span></button>
+            </div>
+            <label id="guideField" class="check"><input type="checkbox" id="guide" data-setting="guide"><span data-i18n="guide"></span></label>
+            <h2 data-i18n="ratio"></h2>
+            <div class="segments" data-segments="ratio">
+              <button data-value="9:16"><i class="portrait"></i>9:16</button>
+              <button data-value="16:9"><i class="landscape"></i>16:9</button>
+              <button data-value="1:1"><i class="square"></i>1:1</button>
+            </div>
+            <label class="range-field" for="zoom"><span data-i18n="zoom"></span><output id="zoomValue"></output></label>
+            <input type="range" id="zoom" min="1" max="5" step=".05" data-setting="zoom">
+            <p class="small" id="cropSize"></p>
+            <h2 data-i18n="movement"></h2>
+            <div class="segments" data-segments="follow">
+              <button data-value="smooth" data-i18n="smooth"></button>
+              <button data-value="lock" data-i18n="lock"></button>
+            </div>
+            <div class="group">
+              <label for="speed" class="range-field"><span data-i18n="speed"></span><output id="speedValue"></output></label>
+              <input type="range" id="speed" min="1" max="5" step="1" data-setting="speed">
+              <label for="stabilize" class="range-field"><span data-i18n="stabilize"></span><output id="stabilizeValue"></output></label>
+              <input type="range" id="stabilize" min="0" max="100" step="1" data-setting="stabilize">
+              <p class="small" id="stabilizeHint" hidden></p>
+              <button class="button full" id="scanMotion" data-i18n="scanMotion" hidden></button>
+            </div>
+            <label class="check"><input type="checkbox" id="mask" data-setting="mask"><span data-i18n="mask"></span></label>
+            <p class="small" data-i18n="maskNote"></p>
+            <button class="button full" id="scanFaces" hidden><span data-i18n="scanFaces"></span></button>
+          </section>
+          <section id="exporting" data-mobile-page="exporting" class="panel" hidden>
+            <label for="outputFilename" class="field-label" data-i18n="outputFilename"></label>
+            <div class="filename-control">
+              <input class="filename-input" id="outputFilename" type="text" autocomplete="off" maxlength="88" spellcheck="false">
+              <span class="filename-extension">.mp4</span>
+            </div>
+            <label class="inline-field"><span data-i18n="exportFor"></span><select id="batch"></select></label>
+            <label class="inline-field"><span data-i18n="quality"></span>
+              <select id="quality" data-setting="quality"><option value="720">720p · HD</option><option value="1080">1080p · Full HD</option><option value="1440">1440p · QHD</option><option value="2160">2160p · 4K</option></select>
+            </label>
+            <div class="segments" data-segments="bitrate">
+              <button data-value="standard" data-i18n="standard"></button>
+              <button data-value="high" data-i18n="high"></button>
+            </div>
+            <label class="check"><input type="checkbox" id="audio" data-setting="audio"><span data-i18n="audio"></span></label>
+            <p class="small" id="audioNote"></p>
+            <p class="small" id="compatNote" hidden></p>
+            <div id="exportSpecs" class="group">
+              <strong id="exportSummary"></strong>
+              <small id="estimate"></small>
+              <small id="upscale"></small>
+            </div>
+            <div id="exportHelp" hidden>
+              <p class="small" id="exportIssue" role="status"></p>
+              <button type="button" class="tool" id="resolveIssue" hidden>
+                <span></span><svg aria-hidden="true"><use href="#i-forward"/></svg>
+              </button>
+            </div>
+            <button class="button full secondary" id="trial"><svg><use href="#i-play"/></svg><span data-i18n="trial"></span></button>
+            <button class="button full primary" id="export"><svg><use href="#i-download"/></svg><span data-i18n="makeVideo"></span></button>
+            <p class="small" data-i18n="awakeNote"></p>
+            <div id="results" hidden>
+              <h2 id="resultsHeading"></h2>
+              <div id="resultList"></div>
+            </div>
+          </section>
+        </aside>
       </div>
     </section>
+    <dialog id="resultDialog" aria-labelledby="resultTitle">
+      <div class="dialog-header"><h2 id="resultTitle"></h2>
+        <button id="closeResult" class="dialog-close" data-i18n-aria-label="close"><svg><use href="#i-remove"/></svg></button>
+      </div>
+      <div class="dialog-body">
+        <video id="finishedVideo" playsinline controls preload="metadata"></video>
+        <p class="small" id="resultMeta"></p>
+        <a id="downloadResult" class="button primary full" download><svg><use href="#i-download"/></svg><span data-i18n="download"></span></a>
+      </div>
+    </dialog>
+    <dialog id="busy" aria-labelledby="progressTitle">
+      <div class="progress-main">
+        <div class="heading"><h2 id="progressTitle"></h2><strong id="percent"></strong></div>
+        <canvas id="progressCanvas" width="336" height="189" hidden></canvas>
+        <progress id="progress" max="1" data-i18n-aria-label="progress"></progress>
+        <p id="progressText" class="small" aria-live="polite"></p>
+        <button id="quickTrack" type="button" class="button primary full" data-i18n="quickTrack" hidden></button>
+        <button id="stop" type="button" class="button full" data-i18n="cancel"></button>
+      </div>
+    </dialog>
     <!-- APP:END -->
   </main>
 
@@ -649,22 +844,33 @@
       </button>
     </div>
     <div class="dialog-body">
-      <!-- APP:HELP:BEGIN Update this section together with the real application. -->
+      <!-- APP:HELP:BEGIN -->
       <h3 data-i18n="helpBasicsTitle">基本操作</h3>
+      <p data-i18n="helpPurpose"></p>
       <ol>
-        <li data-i18n="helpStep1">文章を入力するか、貼り付けます。</li>
-        <li data-i18n="helpStep2">「コピー」で全文をコピーします。ファイルに保存するには、名前を確認して「テキスト保存」を押します。</li>
-        <li data-i18n="helpStep3">「例文に戻す」や「消去」の直後は「元に戻す」で取り消せます。編集を始めるとボタンは消えます。</li>
+        <li data-i18n="helpStep1"></li>
+        <li data-i18n="helpStep2"></li>
+        <li data-i18n="helpStep3"></li>
+        <li data-i18n="helpStep4"></li>
       </ol>
-
-      <h3 data-i18n="helpPrivacyTitle">プライバシー</h3>
-      <p data-i18n="helpPrivacyBody">入力した文章はブラウザー内で処理・自動保存し、外部には送信しません。</p>
-
-      <h3 data-i18n="helpNotesTitle">注意事項</h3>
+      <h3 data-i18n="helpEditTitle"></h3>
       <ul>
-        <li data-i18n="helpNoteStorage">自動保存ができない場合やサイトデータを消したときに備え、大切な文章はファイルにも保存してください。</li>
-        <li data-i18n="helpNoteCounts">単語数は目安です。日本語など、単語の間に空白がない文章では実際の単語数と異なります。</li>
+        <li data-i18n="helpAnchor"></li>
+        <li data-i18n="helpGap"></li>
+        <li data-i18n="helpMovement"></li>
+        <li data-i18n="helpKeys" class="desktop-only"></li>
       </ul>
+      <h3 data-i18n="helpNotesTitle"></h3>
+      <ul>
+        <li data-i18n="helpStartup"></li>
+        <li data-i18n="helpFormat"></li>
+        <li data-i18n="helpCompatibility"></li>
+        <li data-i18n="helpMistakes"></li>
+        <li data-i18n="helpNotePower"></li>
+      </ul>
+      <h3 data-i18n="helpPrivacyTitle"></h3>
+      <p data-i18n="helpPrivacyBody"></p>
+      <p data-i18n="helpNoteStorage"></p>
       <!-- APP:HELP:END -->
       <details data-bk-about class="help-build-info">
         <summary>
@@ -684,6 +890,7 @@
         <details class="license-details" id="thirdParty" hidden>
           <summary data-i18n="thirdPartyTitle">使用ライブラリ・ライセンス</summary>
           <pre class="license-text" id="thirdPartyText"></pre>
+          <div class="notice-list"><span class="small" data-i18n="loadingNotices"></span></div>
         </details>
         <div data-bk-info data-name="<!--BK:NAME-->" data-version="<!--BK:VERSION-->" data-built="<!--BK:TIME-->" data-revision="<!--BK:REV-->" data-variant="<!--BK:VARIANT-->">
           <p class="bk-credit"><!--BK:CREDIT--></p>
@@ -701,18 +908,24 @@
     </div>
   </dialog>
 
+  <!-- Only the small poster and index precede the controller. The remaining
+       assets arrive after the app is interactive, in dependency order. -->
+  <div id="embeddedAssets" hidden>__EMBEDDED_ASSET_BUNDLE_JSON__</div>
   <script>
     (() => {
       'use strict';
 
       const APP_CONFIG = __APP_CONFIG_JSON__;
       const BUILD_MANIFEST = __BUILD_MANIFEST_JSON__;
-      // Asset payloads are Base64 exactly once. The JSON bundle itself is embedded directly.
-      const assetBundle = __EMBEDDED_ASSET_BUNDLE_JSON__;
+      // The index is embedded directly. Binary payloads use Base64 only once.
+      const assetElement = document.getElementById('embeddedAssets');
+      const assetBundle = JSON.parse(assetElement.textContent);
+      assetElement.remove();
       const blobUrls = new Set();
       const assetByteCache = new Map();
 
       function decodeBase64Bytes(base64) {
+        if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(base64);
         const binary = atob(base64);
         const bytes = new Uint8Array(binary.length);
         for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
@@ -721,17 +934,30 @@
 
       function getAsset(dependencyId, assetKey) {
         const asset = assetBundle.dependencies?.[dependencyId]?.assets?.[assetKey];
-        if (!asset) throw new Error(`Embedded asset not found: ${dependencyId}/${assetKey}`);
+        if (!asset?.base64) throw new Error(`Embedded asset not found: ${dependencyId}/${assetKey}`);
         return asset;
       }
 
+      let inflateModule;
       async function inflateAsset(asset) {
         const stored = decodeBase64Bytes(asset.base64);
         if (!asset.compression || asset.compression === 'none') return stored;
         if (asset.compression !== 'gzip') throw new Error(`Unsupported embedded asset compression: ${asset.compression}`);
-        if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot expand gzip-compressed embedded assets.');
-        const stream = new Blob([stored]).stream().pipeThrough(new DecompressionStream('gzip'));
-        const expanded = new Uint8Array(await new Response(stream).arrayBuffer());
+        let expanded;
+        if (typeof DecompressionStream === 'function') {
+          try {
+            const stream = new Blob([stored]).stream().pipeThrough(new DecompressionStream('gzip'));
+            expanded = new Uint8Array(await new Response(stream).arrayBuffer());
+          } catch { /* A document viewer may expose streams but reject gzip. */ }
+        }
+        if (!expanded) {
+          // This bootstrap module is deliberately stored uncompressed.
+          inflateModule ||= StandaloneAssets.importModule('inflate', 'main').catch(error => {
+            inflateModule = null;
+            throw error;
+          });
+          expanded = (await inflateModule).gunzipSync(stored);
+        }
         if (Number.isFinite(asset.originalBytes) && expanded.byteLength !== asset.originalBytes) {
           throw new Error(`Embedded gzip asset size mismatch: expected ${asset.originalBytes}, got ${expanded.byteLength}`);
         }
@@ -745,7 +971,7 @@
             Object.keys(dependency.assets || {}).map(assetKey => `${dependencyId}/${assetKey}`));
         },
         has(dependencyId, assetKey) {
-          return Boolean(assetBundle.dependencies?.[dependencyId]?.assets?.[assetKey]);
+          return Boolean(assetBundle.dependencies?.[dependencyId]?.assets?.[assetKey]?.base64);
         },
         bytes(dependencyId, assetKey) {
           const asset = getAsset(dependencyId, assetKey);
@@ -756,7 +982,13 @@
         },
         async bytesAsync(dependencyId, assetKey) {
           const cacheKey = `${dependencyId}/${assetKey}`;
-          if (!assetByteCache.has(cacheKey)) assetByteCache.set(cacheKey, inflateAsset(getAsset(dependencyId, assetKey)));
+          // Share work in flight, but a failed expansion must be retryable.
+          if (!assetByteCache.has(cacheKey)) {
+            assetByteCache.set(cacheKey, inflateAsset(getAsset(dependencyId, assetKey)).catch(error => {
+              assetByteCache.delete(cacheKey);
+              throw error;
+            }));
+          }
           return new Uint8Array(await assetByteCache.get(cacheKey));
         },
         text(dependencyId, assetKey) {
@@ -809,53 +1041,14 @@
         blobUrls.clear();
       });
 
-      const translations = {
-        ja: {
-          helpTitle: '使い方と注意事項', close: '閉じる',
-          helpBasicsTitle: '基本操作',
-          helpStep1: '文章を入力するか、貼り付けます。',
-          helpStep2: '「コピー」で全文をコピーします。ファイルに保存するには、名前を確認して「テキスト保存」を押します。',
-          helpStep3: '「例文に戻す」や「消去」の直後は「元に戻す」で取り消せます。編集を始めるとボタンは消えます。',
-          helpPrivacyTitle: 'プライバシー',
-          helpPrivacyBody: '入力した文章はブラウザー内で処理・自動保存し、外部には送信しません。',
-          helpNotesTitle: '注意事項',
-          helpNoteStorage: '自動保存ができない場合やサイトデータを消したときに備え、大切な文章はファイルにも保存してください。',
-          helpNoteCounts: '単語数は目安です。日本語など、単語の間に空白がない文章では実際の単語数と異なります。',
-          localBadge: '完全ローカル処理', workspaceTitle: 'テキスト',
-          characters: '文字', words: '単語', lines: '行', editorLabel: 'テキスト入力',
-          copy: 'コピー', download: 'テキスト保存', sample: '例文に戻す', clear: '消去', savedLocally: '端末内に保存済み', notSaved: '端末内に保存できません。必要な内容はファイルに保存してください。', notYetSaved: '未保存', downloadFailed: 'テキストを保存できませんでした', outputFilename: '出力ファイル名', outputFilenameHint: '拡張子は自動で .txt が付きます', undo: '元に戻す', undone: '元に戻しました',
-          confirmTitle: '確認', confirmAction: '実行する', cancel: 'キャンセル',
-          buildInfo: 'アプリ情報', appVersion: 'バージョン', appLicense: '本体ライセンス', builtAt: '生成日時',
-          licenseTextTitle: 'ライセンス全文', thirdPartyTitle: '使用ライブラリ・ライセンス',
-          copied: 'コピーしました', copyFailed: 'コピーできませんでした', downloaded: 'ダウンロードを開始しました', cleared: '入力を消去しました', restored: '例文に戻しました'
-        },
-        en: {
-          helpTitle: 'How to use & notes', close: 'Close',
-          helpBasicsTitle: 'Basics',
-          helpStep1: 'Type or paste your text.',
-          helpStep2: 'Select Copy for the full text, or edit the filename and select Download.',
-          helpStep3: 'After Use sample or Clear, select Undo to restore your text. Editing the text dismisses Undo.',
-          helpPrivacyTitle: 'Privacy',
-          helpPrivacyBody: 'Your text stays in this browser. The app never uploads it.',
-          helpNotesTitle: 'Notes',
-          helpNoteStorage: 'The browser saves your text automatically when it can. Download a copy to keep it if storage is unavailable or you clear your site data.',
-          helpNoteCounts: 'Word counts are approximate, especially in languages without spaces between words, such as Japanese.',
-          localBadge: 'Fully local processing', workspaceTitle: 'Text',
-          characters: 'Characters', words: 'Words', lines: 'Lines', editorLabel: 'Text editor',
-          copy: 'Copy', download: 'Download', sample: 'Use sample', clear: 'Clear', savedLocally: 'Saved locally', notSaved: 'Local storage unavailable. Save important text to a file.', notYetSaved: 'Not saved yet', downloadFailed: 'Could not save text', outputFilename: 'Output filename', outputFilenameHint: 'The .txt extension is added automatically', undo: 'Undo', undone: 'Restored',
-          confirmTitle: 'Confirm', confirmAction: 'Continue', cancel: 'Cancel',
-          buildInfo: 'About this app', appVersion: 'Version', appLicense: 'App license', builtAt: 'Built at',
-          licenseTextTitle: 'Full license text', thirdPartyTitle: 'Third-party libraries and licenses',
-          copied: 'Copied', copyFailed: 'Could not copy', downloaded: 'Download started', cleared: 'Text cleared', restored: 'Sample restored'
-        }
-      };
-
+      /* SPOTLIGHT TRANSLATIONS */
       const storageKeys = {
         language: `${APP_CONFIG.slug}:language`
       };
       const $ = selector => document.querySelector(selector);
       const storedLanguage = readStorage(storageKeys.language);
       let language = ['ja','en'].includes(storedLanguage) ? storedLanguage : detectLanguage();
+      if (storedLanguage && storedLanguage !== language) writeStorage(storageKeys.language,language);
 
       // Reusable Promise-based confirmation API. Canonical source: components/confirm-dialog.html.
       const AppConfirm = (() => {
@@ -1002,153 +1195,13 @@
       $('#builtAt').textContent = BUILD_MANIFEST.generatedAtUtc.slice(0, 16).replace('T', ' ') + ' UTC';
       if (BUILD_MANIFEST.dependencies.length) {
         const packages = BUILD_MANIFEST.dependencies.map(dep => [dep.package, dep.version, dep.license].filter(Boolean).join(' '));
-        $('#thirdPartyText').textContent = [packages.join('\n'), BUILD_MANIFEST.thirdPartyNotices].filter(Boolean).join('\n\n');
+        $('#thirdPartyText').textContent = packages.join('\n');
         $('#thirdParty').hidden = false;
       }
       applyLanguage();
 
-      // APP:SCRIPT:BEGIN Replace the text editor logic with the new app.
-      if (!$('[data-starter-workspace]')) return;
-      const textKey = `${APP_CONFIG.slug}:starter-text`;
-      const editor = $('#editor');
-      const outputFilename = $('#outputFilename');
-      let storageSaved = null;
-      let outputGeneration = 0;
-      let pendingUndo = null;
-      let feedback = null;
-      let toastTimer = 0;
-      const downloadUrls = new Set();
-
-      const sampleText = {
-        ja: '旅行の持ち物リスト\n\n・充電器とモバイルバッテリー\n・着替えと洗面用品\n・折りたたみ傘',
-        en: 'Packing list\n\n• Charger and power bank\n• Clothes and toiletries\n• Folding umbrella'
-      };
-
-      function updateStats() {
-        const value = editor.value;
-        const words = value.trim() ? (value.match(/[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu) || []).length : 0;
-        $('#characterCount').textContent = new Intl.NumberFormat(language).format([...value].length);
-        $('#wordCount').textContent = new Intl.NumberFormat(language).format(words);
-        $('#lineCount').textContent = new Intl.NumberFormat(language).format(value ? value.split(/\r?\n/).length : 0);
-        $('#saveStatus').textContent = translate(storageSaved === true ? 'savedLocally' : storageSaved === false ? 'notSaved' : 'notYetSaved');
-        $('#saveStatus').classList.toggle('is-warning', storageSaved === false);
-      }
-      // Output feedback can share the toast, but must not shorten or renew Undo.
-      function renderToast() {
-        clearTimeout(toastTimer);
-        const now = performance.now();
-        if (feedback && feedback.until <= now) feedback = null;
-        if (pendingUndo && pendingUndo.until <= now) pendingUndo = null;
-        const notices = [feedback, pendingUndo].filter(Boolean);
-        if (!notices.length) return AppToast.dismiss();
-        showToast(notices.map(item => translate(item.key)).join(' · '), {
-          duration: 0,
-          tone: feedback?.tone,
-          actionLabel: pendingUndo ? translate('undo') : '',
-          onAction: pendingUndo ? undoEdit : null
-        });
-        const nextExpiry = Math.min(...notices.map(item => item.until));
-        toastTimer = setTimeout(renderToast, Math.ceil(nextExpiry - now));
-      }
-      function report(key, tone = 'default') {
-        feedback = { key, tone, until: performance.now() + 3200 };
-        renderToast();
-      }
-      function saveText(undo = null) {
-        outputGeneration += 1;
-        pendingUndo = undo;
-        feedback = null;
-        storageSaved = writeStorage(textKey, editor.value);
-        updateStats();
-        renderToast();
-      }
-      function replaceText(value, key, duration) {
-        const before = editor.value;
-        if (before === value) return;
-        editor.value = value;
-        saveText({ key, before, until: performance.now() + duration });
-        if (!value) editor.focus();
-      }
-      function undoEdit() {
-        if (!pendingUndo || pendingUndo.until <= performance.now()) return renderToast();
-        editor.value = pendingUndo.before;
-        saveText();
-        editor.focus();
-        report('undone');
-      }
-      async function copyText() {
-        const generation = ++outputGeneration;
-        const previousFocus = document.activeElement;
-        let copied = false;
-        try {
-          await navigator.clipboard.writeText(editor.value);
-          copied = true;
-        } catch {
-          if (generation !== outputGeneration) return;
-          // A delayed denial must not select text after the user moved elsewhere.
-          if (document.activeElement === previousFocus) {
-            const { selectionStart, selectionEnd, selectionDirection } = editor;
-            try {
-              editor.focus({ preventScroll: true });
-              editor.select();
-              copied = document.execCommand('copy');
-            } catch { /* Report failure below. */ }
-            finally {
-              editor.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
-              if (previousFocus === document.body) editor.blur();
-              else if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-            }
-          }
-        }
-        if (generation === outputGeneration) report(copied ? 'copied' : 'copyFailed', copied ? 'success' : 'warning');
-      }
-      function normalize(value,extension='txt',fallback='output'){
-        const ext=String(extension).replace(/^\./,'').toLowerCase();if(!/^[a-z0-9]{1,12}$/.test(ext))throw new TypeError('invalid extension');
-        const clean=s=>String(s??'').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g,'-').trim().replace(/[. ]+$/g,'');
-        let base=clean(value);if(base.toLowerCase().endsWith('.'+ext))base=base.slice(0,-ext.length-1).trim().replace(/[. ]+$/g,'');base=base||clean(fallback)||'output';
-        base=base.replace(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?=\.|$)/i,'$1-file');
-        const chars=Array.from(base).slice(0,120);const encoder=new TextEncoder();while(chars.length&&encoder.encode(chars.join('')+'.'+ext).length>240)chars.pop();
-        return (chars.join('').replace(/[. ]+$/g,'')||'output')+'.'+ext;
-      }
-      function normalizedFilenameBase() {
-        return normalize(outputFilename.value,'txt',APP_CONFIG.slug||'text').slice(0,-4);
-      }
-      function downloadText() {
-        outputGeneration += 1;
-        let url, anchor;
-        try {
-          const filenameBase = normalizedFilenameBase();
-          outputFilename.value = filenameBase;
-          url = URL.createObjectURL(new Blob([editor.value], { type: 'text/plain;charset=utf-8' }));
-          downloadUrls.add(url);
-          anchor = document.createElement('a');
-          anchor.href = url; anchor.download = filenameBase + '.txt'; anchor.hidden = true;
-          document.body.append(anchor); anchor.click();
-          report('downloaded', 'success');
-        } catch { report('downloadFailed', 'warning'); }
-        finally {
-          anchor?.remove();
-          if(url) setTimeout(()=>{URL.revokeObjectURL(url);downloadUrls.delete(url);},60000);
-        }
-      }
-
-      window.addEventListener('pagehide',()=>{for(const url of downloadUrls) URL.revokeObjectURL(url);downloadUrls.clear();});
-      editor.addEventListener('input', () => saveText());
-      outputFilename.addEventListener('blur', () => { outputFilename.value = normalizedFilenameBase(); });
-      $('#copyButton').addEventListener('click', copyText);
-      $('#downloadButton').addEventListener('click', downloadText);
-      $('#sampleButton').addEventListener('click', () => replaceText(sampleText[language], 'restored', 3200));
-      $('#clearButton').addEventListener('click', () => replaceText('', 'cleared', 5000));
-
-      const storedText = readStorage(textKey);
-      editor.value = storedText ?? sampleText[language];
-      storageSaved = storedText !== null ? true : null;
-      outputFilename.value = APP_CONFIG.slug || 'text';
-      document.addEventListener('app:languagechange', () => {
-        updateStats();
-        if (feedback || pendingUndo) renderToast();
-      });
-      updateStats();
+      // APP:SCRIPT:BEGIN
+      /* SPOTLIGHT LOGIC */
       // APP:SCRIPT:END
     })();
   </script>
@@ -1202,7 +1255,7 @@
           if (action !== current || !about.open) return;
           status.textContent = japanese() ? '選択した文字を手動でコピーしてください。' : 'Copy the selected text manually.';
           selection.setAttribute('aria-label', japanese() ? 'バージョン情報' : 'Version info');
-      selection.value = text;
+          selection.value = text;
           selection.hidden = false;
           selection.focus();
           selection.select();
@@ -1210,5 +1263,18 @@
       });
     })();
   </script>
+  <!-- Full licence texts are available offline without making the first
+       interaction wait for hundreds of kilobytes of notices. -->
+  <template id="notices"><!--BK:NOTICES--></template>
+  <script>
+    (() => {
+      const notices = document.getElementById('notices');
+      document.querySelector('.notice-list').replaceChildren(notices.content);
+      notices.remove();
+    })();
+  </script>
+  <!-- Inert text avoids large scripts and lets the parser deliver video
+       and tracking data independently, even offline on file URLs. -->
+  <div id="assetStream" hidden>__SPOTLIGHT_DATA__</div>
 </body>
 </html>

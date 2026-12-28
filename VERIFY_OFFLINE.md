@@ -1,38 +1,20 @@
-# Offline Verification
+# Verify Spotlight Video offline
 
-1. Run `build-standalone.bat`.
-2. Open `dist/index.html` and `dist/index.self-extract.html` directly.
-3. Open browser developer tools and clear the Network panel.
-4. Enable offline mode or disconnect the device.
-5. Reload the local HTML.
-6. Exercise every core input, editing, preview, worker, and export flow.
-7. Confirm there is no failed external resource request and no console error.
-8. Change the suggested output filename, export, and confirm both the filename and file contents are correct.
-9. If the app can replace its primary input while processing, change the input mid-process and confirm no stale result from the old input appears.
-10. Confirm output files still open correctly.
+## Local file
 
-For GitHub Pages, one initial request downloads the HTML. Clear the Network panel after the page has loaded, then test the complete app flow.
+1. Download either `spotlight-video.html` or `spotlight-video.self-extract.html`. For a release, verify the matching entry in `SHA256SUMS`. Put the HTML alone in a new directory. Disconnect the network and open the file in a browser. Allow a moment for the self-extractor.
+2. Open Help, check version and bundled licenses, then close it with Escape. Choose **Try the sample**. Check every thumbnail, play the dance, pause and seek to 00:02.26. Verify that Original and Preview both show the stage. Step backward and forward to confirm that the picture updates. Return to the start and tap the dancer in turquoise. Confirm that the crop follows the dancer through the crossing and any uncertain intervals appear in amber.
+3. Step one frame, adjust the position, undo, switch languages and change the framing. In Full + close-up, tap the preview's full panel. Verify that the close-up moves with it. Try turning the corner marks off.
+4. Select 720p and **Try first 3 seconds**. Devices without WebCodecs may show a compatibility note and take longer. Play the saved MP4 in an independent player. The example is intentionally silent. For sound, use a local video you can share with AAC and check the Keep audio setting.
+5. Save a project and close the video. Reopen the same source, load the saved JSON and check both the positions and output settings. A different source must be rejected without replacing edits.
+6. Repeat with the other standalone variant. A file viewer that strips JavaScript cannot run the app. Local storage may be unavailable on a file URL, so keep your exported JSON.
 
+## Hosted HTML
 
-## Self-extracting variant
+Use a clean browser context with no extensions or cached files. In the Network panel, record requests before navigation. Load the HTML once. For a hosted build there should be one document response and no requests to obtain scripts, fonts, media, models, WebAssembly or analytics. After loading, block HTTP and HTTPS. Repeat the sample, review and export steps without clicking the optional GitHub source link. Local `blob:` and `data:` resources stay within the browser.
 
-Open `dist/index.html` first and confirm that the browser favicon and upper-left application brand icon use the same artwork from `assets/favicon.svg`. Then open `dist/index.self-extract.html` directly, confirm that the loading screen text is readable, the same favicon as `dist/index.html` is visible, and the loading screen disappears. Repeat the same offline checks and verify that the browser console contains no decompression or CSP errors. `scripts/verify-self-extract.ps1` also enforces an ASCII-only loader and byte-for-byte restoration of the readable HTML.
-## Optional WebRTC QR pairing component
+The developer tools' Offline setting can block access to local blobs in some WebKit builds. Blocking HTTP(S) separately preserves local file access. JavaScript in the app cannot bypass a browser that blocks local files or decoders.
 
-The starter does not enable WebRTC by default. If the application copies `components/webrtc-qr-pairing.html`, verify the connection behavior separately in addition to the normal no-CDN/API checks:
+## Automated checks
 
-1. Confirm `RTCPeerConnection` is created with `iceServers: []`.
-2. Confirm no signaling server, STUN, TURN, WebSocket, fetch/XHR API, or runtime CDN was added.
-3. Complete a host → joining device → host QR exchange on the same reachable LAN.
-4. Confirm Offer/Answer QR data is not shown until ICE gathering reaches `complete`.
-5. Deny camera permission and confirm the manual copy/paste signaling fallback remains usable.
-6. Test connect → disconnect → reconnect repeatedly so stale PeerConnection/DataChannel events do not corrupt the next attempt.
-7. Test a pre-connect joining-side ICE failure and confirm the Answer QR is regenerated with a fresh PeerConnection/session.
-8. Force a network failure (for example, a guest network or client-isolation environment) and confirm diagnostics explain candidate/route state without exposing IP addresses.
-
-`connect-src 'none'` remains expected. The direct WebRTC DataChannel is intentional peer-to-peer application traffic, not a hidden runtime dependency.
-
-
-## Additional regression checks
-
-Check actual downloaded bytes and file names, denied storage/clipboard, Undo after a newer edit, no HTTP(S) request from the local page, Japanese/English, and both HTML variants. Native sharing is an explicit user-initiated transfer; it is not background network access or proof of recipient delivery. Verify the OS file picker, camera permission, actual QR handoff and native sharing on supported devices separately from Playwright.
+[Validation](docs/VALIDATION.md) covers direct file URLs, an intercepted HTTPS document served from a subdirectory, network request logging, unsupported codec messages and disabled storage. No production site is needed to run the tests.
